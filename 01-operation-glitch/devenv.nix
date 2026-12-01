@@ -29,6 +29,11 @@
     watchexec --watch notebooks --exts py --debounce 500ms --postpone -- nb-refresh
   '';
 
+  # `devenv up`: start JupyterLab on the notebook (opens the browser)
+  processes.jupyter-lab.exec = ''
+    jupyter-lab notebooks/01_data_cleaning.ipynb
+  '';
+
   # Register the .venv kernel so Jupyter / VS Code can select it
   enterShell = ''
     python -m ipykernel install --user --name operation-glitch \
