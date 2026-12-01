@@ -31,6 +31,61 @@ df.head(5)
 # - Présence de valeurs vides/NaN
 # - Format de dates disparates : 27/02/1994, Sep 30, 1986
 
+# %%
+from pathlib import Path
+import pandas as pd
+
+# Localiser le fichier source
+chemins = [
+    Path("../data/retro_games_corrupted.csv"),
+    Path("data/retro_games_corrupted.csv"),
+]
+
+fichier = next(
+    (p for p in chemins if p.is_file()),
+    None
+)
+
+# 1. Vérifier le DataFrame
+df_ok = (
+    isinstance(globals().get("df"), pd.DataFrame)
+    and not df.empty
+)
+
+print(
+    "[OK] DataFrame df accessible"
+    if df_ok
+    else "[ERREUR] df absent, vide ou incorrect"
+)
+
+# 2. Comparer avec le fichier d'origine
+if fichier is None:
+    print("[ERREUR] Fichier source introuvable")
+
+elif df_ok:
+    source_df = pd.read_csv(fichier)
+
+    structure_ok = (
+        df.shape == source_df.shape
+        and list(df.columns) == list(source_df.columns)
+    )
+
+    print(
+        "[OK] Structure du CSV respectée"
+        if structure_ok
+        else "[ERREUR] Dimensions ou colonnes incorrectes"
+    )
+
+    # 3. Vérifier que les données sont intactes
+    donnees_ok = df.equals(source_df)
+
+    print(
+        "[OK] Données d'origine conservées"
+        if donnees_ok
+        else "[ERREUR] Le DataFrame a été modifié"
+    )
+
+
 # %% [markdown]
 # ## 2. Doublons
 
