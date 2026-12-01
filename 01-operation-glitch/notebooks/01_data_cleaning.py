@@ -26,7 +26,10 @@ df.head(5)
 
 # %% [markdown]
 # ### Mes observations
-# TODO: au moins trois anomalies réellement observées (aucune modification des données).
+#
+# - Pas de convention dans les titres : Parfois en majuscules, parfois en minuscules, parfois capitalisé, parfois avec des leading/trailing spaces
+# - Présence de valeurs vides/NaN
+# - Format de dates disparates : 27/02/1994, Sep 30, 1986
 
 # %% [markdown]
 # ## 2. Doublons
