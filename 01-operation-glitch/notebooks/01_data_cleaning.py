@@ -31,6 +31,8 @@ df.head(5)
 # - Présence de valeurs vides/NaN
 # - Format de dates disparates : 27/02/1994, Sep 30, 1986
 
+# %% [markdown]
+# ## 1.1 Test de l'audit initial
 # %%
 from pathlib import Path
 import pandas as pd
