@@ -69,23 +69,33 @@ holbertonschool-data-prediction-bootcamp/
 
 ## Setup
 
+All commands are run from the `01-operation-glitch/` directory.
+
 ### With devenv (Nix)
 
 ```bash
 cd 01-operation-glitch
-devenv shell        # provides Python 3.12, .venv, pandas, numpy, jupyter, ipykernel, pymongo
-jupyter notebook notebooks/01_data_cleaning.ipynb
+devenv up
 ```
 
-In VS Code, select the `.venv` kernel (not the global Python).
+`devenv up` builds the environment (Python 3.13, `.venv`, `requirements.txt`) and starts:
+
+- **jupyter-lab** on `notebooks/01_data_cleaning.ipynb` (opens in your browser);
+- **notebook-watch**, which re-syncs and re-executes the `.ipynb` whenever the paired
+  `notebooks/01_data_cleaning.py` is saved (jupytext).
+
+Stop everything with `Ctrl+C`. For a shell with the tools but no servers: `devenv shell`.
+In the notebook, pick the **Python (.venv operation-glitch)** kernel.
 
 ### Without devenv (Linux / macOS)
+
+Requires Python 3.10–3.13.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-jupyter notebook notebooks/01_data_cleaning.ipynb
+jupyter-lab notebooks/01_data_cleaning.ipynb
 ```
 
 ### Without devenv (Windows)
@@ -94,10 +104,35 @@ jupyter notebook notebooks/01_data_cleaning.ipynb
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-jupyter notebook notebooks\01_data_cleaning.ipynb
+jupyter-lab notebooks\01_data_cleaning.ipynb
 ```
 
-### MongoDB (task 8)
+If the `.venv` kernel is not listed in the notebook, register it once:
+`python -m ipykernel install --user --name operation-glitch`.
+
+## Workflow
+
+1. **Environment**: follow the Setup section above.
+2. **Notebook (tasks 1–7)**: run `notebooks/01_data_cleaning.ipynb` top to bottom
+   (*Kernel → Restart Kernel and Run All Cells*). It reads `data/retro_games_corrupted.csv`,
+   audits and cleans it, and writes `data/clean_games.csv`.
+3. **MongoDB (task 8)**: start the database, then run the load section of the notebook.
+   The load is idempotent: re-running it does not create duplicates.
+4. **Shutdown**: `docker compose down` (add `-v` to also delete the stored data).
+
+### Editing the notebook
+
+The notebook is paired with `notebooks/01_data_cleaning.py` through jupytext.
+
+- **With devenv**: edit either file; saving the `.py` refreshes and executes the `.ipynb`
+  automatically (`devenv up`).
+- **Without devenv**: edit the `.ipynb` directly. To use the `.py` instead, run
+  `pip install jupytext`, then
+  `jupytext --to ipynb --update notebooks/01_data_cleaning.py`.
+
+### MongoDB (task 8, with or without devenv)
+
+Requires Docker.
 
 ```bash
 docker compose up -d
