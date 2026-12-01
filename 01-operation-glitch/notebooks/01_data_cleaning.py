@@ -18,12 +18,11 @@
 # ## 1. Audit initial
 
 # %%
-# charger ../data/retro_games_corrupted.csv dans `df`
 import pandas as pd
 
 df = pd.read_csv("../data/retro_games_corrupted.csv")
 
-_ = df.head(10)
+df.head(5)
 
 # %% [markdown]
 # ### Mes observations
