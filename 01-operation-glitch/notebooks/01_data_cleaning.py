@@ -92,10 +92,11 @@ elif df_ok:
 # ## 2. Doublons
 
 # %%
-# TODO: compter, afficher des exemples, supprimer les doublons exacts
+duplicate_count = len(df.duplicated())
+print(f"Count of duplicates : {duplicate_count}")
 
 # %% [markdown]
-# TODO: pourquoi deux jeux de même titre ne sont pas forcément des doublons.
+# Deux jeux avec le même titre ne sont pas forcément des doublons parfaits car ils peuvent différer dans une autre colonne.
 
 # %% [markdown]
 # ## 3. Titres harmonisés
