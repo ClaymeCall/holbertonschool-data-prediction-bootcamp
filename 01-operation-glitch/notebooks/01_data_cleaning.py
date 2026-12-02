@@ -33,7 +33,7 @@ df.head(5).map(repr)
 # - Format de dates disparates : 27/02/1994, Sep 30, 1986
 
 # %% [markdown]
-# ## 1.1 Test de l'audit initial
+# ## 1.1 Tests
 # %%
 from pathlib import Path
 import pandas as pd
@@ -88,7 +88,6 @@ elif df_ok:
         else "[ERREUR] Le DataFrame a été modifié"
     )
 
-
 # %% [markdown]
 # ## 2. Doublons
 
@@ -106,6 +105,72 @@ print(f"Lignes restantes : {len(df)}")
 
 # %% [markdown]
 # Deux jeux avec le même titre ne sont pas forcément des doublons parfaits car ils peuvent différer dans une autre colonne.
+
+# %% [markdown]
+# ## 2.1 Tests
+# %%
+from pathlib import Path
+import pandas as pd
+
+# Localiser le fichier source
+chemins = [
+    Path("../data/retro_games_corrupted.csv"),
+    Path("data/retro_games_corrupted.csv"),
+]
+
+fichier = next(
+    (p for p in chemins if p.is_file()),
+    None
+)
+
+# 1. Vérifier le DataFrame
+df_ok = (
+    isinstance(globals().get("df"), pd.DataFrame)
+    and not df.empty
+)
+
+print(
+    "[OK] DataFrame disponible et non vide"
+    if df_ok
+    else "[ERREUR] DataFrame absent ou vide"
+)
+
+if fichier is None:
+    print("[ERREUR] Fichier source introuvable")
+
+elif df_ok:
+    source_df = pd.read_csv(fichier)
+
+    # 2. Vérifier l'absence de doublons exacts
+    doublons_ok = not df.duplicated().any()
+
+    print(
+        "[OK] Aucun doublon exact restant"
+        if doublons_ok
+        else "[ERREUR] Des doublons subsistent"
+    )
+
+    # 3. Vérifier l'intégrité des enregistrements
+    def lignes_normalisees(table):
+        valeurs = table.astype(object).where(
+            table.notna(), None
+        )
+        return set(
+            valeurs.itertuples(index=False, name=None)
+        )
+
+    contenu_ok = (
+        list(df.columns) == list(source_df.columns)
+        and lignes_normalisees(df)
+        == lignes_normalisees(source_df.drop_duplicates())
+    )
+
+    print(
+        "[OK] Tous les enregistrements uniques sont conservés"
+        if contenu_ok
+        else "[ERREUR] Des enregistrements ont été "
+             "modifiés, ajoutés ou supprimés"
+    )
 
 # %% [markdown]
 # ## 3. Titres harmonisés
@@ -151,6 +216,125 @@ for t in titres_distincts:
 # Une règle automatique ne peut pas deviner l'écriture officielle : il faut une liste de référence validée à la main.
 
 # %% [markdown]
+# ## 3.1 Tests
+# %%
+from pathlib import Path
+from collections import Counter
+import pandas as pd
+
+# Localiser le fichier source
+chemins = [
+    Path("../data/retro_games_corrupted.csv"),
+    Path("data/retro_games_corrupted.csv"),
+]
+
+fichier = next(
+    (p for p in chemins if p.is_file()),
+    None
+)
+
+# 1. Vérifier le DataFrame et les titres
+df_ok = (
+    isinstance(globals().get("df"), pd.DataFrame)
+    and not df.empty
+    and "Title" in df.columns
+    and df["Title"].notna().all()
+    and df["Title"].map(
+        lambda valeur: isinstance(valeur, str)
+    ).all()
+)
+
+print(
+    "[OK] Colonne Title disponible et valide"
+    if df_ok
+    else "[ERREUR] DataFrame ou titres incorrects"
+)
+
+if fichier is None:
+    print("[ERREUR] Fichier source introuvable")
+
+elif df_ok:
+    col = df["Title"]
+
+    # 2. Vérifier les espaces parasites
+    espaces_ok = (
+        col.eq(col.str.strip()).all()
+        and not col.str.contains(r"\s{2,}").any()
+    )
+
+    print(
+        "[OK] Espaces harmonisés"
+        if espaces_ok
+        else "[ERREUR] Des espaces parasites subsistent"
+    )
+
+    # 3. Vérifier la cohérence des majuscules
+    variantes_ok = (
+        col.nunique() == col.str.casefold().nunique()
+    )
+
+    print(
+        "[OK] Aucune variante de casse restante"
+        if variantes_ok
+        else "[ERREUR] Des titres diffèrent uniquement "
+             "par les majuscules/minuscules"
+    )
+
+    # 4. Vérifier les noms particuliers
+    titres_attendus = {
+        "Final Fantasy VII",
+        "Street Fighter II",
+        "GoldenEye 007",
+        "Pokémon Red",
+        "Pac-Man",
+        "Sonic the Hedgehog",
+        "The Legend of Zelda",
+    }
+
+    titres_ok = titres_attendus.issubset(set(col))
+
+    print(
+        "[OK] Noms particuliers préservés"
+        if titres_ok
+        else "[ERREUR] Vérifiez les noms particuliers"
+    )
+
+    # 5. Vérifier la conservation des données
+    source_df = pd.read_csv(fichier).drop_duplicates()
+
+    def signatures(table):
+        donnees = table.copy()
+
+        # Comparer les titres indépendamment
+        # des espaces et de la casse
+        donnees["Title"] = donnees["Title"].map(
+            lambda valeur: " ".join(
+                valeur.split()
+            ).casefold()
+        )
+
+        # Uniformiser les valeurs manquantes
+        donnees = donnees.astype(object).where(
+            donnees.notna(), None
+        )
+
+        return Counter(
+            donnees.itertuples(index=False, name=None)
+        )
+
+    contenu_ok = (
+        list(df.columns) == list(source_df.columns)
+        and signatures(df) == signatures(source_df)
+    )
+
+    print(
+        "[OK] Enregistrements d'origine conservés"
+        if contenu_ok
+        else "[ERREUR] Des enregistrements ont été "
+             "modifiés, ajoutés ou supprimés"
+    )
+
+# %% [markdown]
 # ## 4. Valeurs manquantes
 
 # %%
@@ -173,6 +357,143 @@ print(f"Médiane utilisée : {median_price}")
 # %% [markdown]
 # La médiane n'est pas beaucoup modifiée par quelques outliers (ex. 9999 €), contrairement à la moyenne.
 # Elle donne donc un prix de remplacement plus représentatif.
+
+# %% [markdown]
+# ## 4.1 Tests
+# %%
+from pathlib import Path
+from collections import Counter
+import pandas as pd
+
+# Localiser le fichier source
+chemins = [
+    Path("../data/retro_games_corrupted.csv"),
+    Path("data/retro_games_corrupted.csv"),
+]
+
+fichier = next(
+    (p for p in chemins if p.is_file()),
+    None
+)
+
+# 1. Vérifier le DataFrame
+df_ok = (
+    isinstance(globals().get("df"), pd.DataFrame)
+    and not df.empty
+    and {"Genre", "Price_Eur"}.issubset(df.columns)
+)
+
+print(
+    "[OK] DataFrame disponible"
+    if df_ok
+    else "[ERREUR] DataFrame absent ou incorrect"
+)
+
+if fichier is None:
+    print("[ERREUR] Fichier source introuvable")
+
+elif df_ok:
+    source_df = pd.read_csv(fichier).drop_duplicates()
+
+    # 2. Vérifier la structure
+    structure_ok = (
+        list(df.columns) == list(source_df.columns)
+        and len(df) == len(source_df)
+    )
+
+    print(
+        "[OK] Structure et nombre de lignes conservés"
+        if structure_ok
+        else "[ERREUR] Structure ou nombre de lignes incorrect"
+    )
+
+    # 3. Vérifier le traitement des genres
+    genres_attendus = Counter(
+        source_df["Genre"].dropna()
+    )
+
+    genres_attendus["Unknown"] += int(
+        source_df["Genre"].isna().sum()
+    )
+
+    genres_ok = (
+        df["Genre"].notna().all()
+        and Counter(df["Genre"]) == genres_attendus
+    )
+
+    print(
+        "[OK] Genres manquants correctement traités"
+        if genres_ok
+        else "[ERREUR] Vérifiez le remplacement "
+             "des genres manquants"
+    )
+
+    # 4. Vérifier les prix et la médiane
+    mediane_reference = round(
+        float(source_df["Price_Eur"].median()), 2
+    )
+
+    prix_attendus = Counter(
+        source_df["Price_Eur"].dropna().round(2)
+    )
+
+    prix_attendus[mediane_reference] += int(
+        source_df["Price_Eur"].isna().sum()
+    )
+
+    prix = pd.to_numeric(
+        df["Price_Eur"], errors="coerce"
+    )
+
+    prix_ok = (
+        prix.notna().all()
+        and Counter(prix.astype(float).round(2))
+        == prix_attendus
+    )
+
+    print(
+        "[OK] Prix complétés avec la bonne médiane"
+        if prix_ok
+        else "[ERREUR] Vérifiez les prix et "
+             "la médiane utilisée"
+    )
+
+    # 5. Vérifier les autres données
+    colonnes_stables = [
+        "Title", "Platform", "Release_Date"
+    ]
+
+    def signatures_stables(table):
+        # Accepter la normalisation des titres
+        # réalisée lors de la tâche 3
+        titres = (
+            table["Title"]
+            .astype("string")
+            .str.split()
+            .str.join(" ")
+            .str.casefold()
+        )
+
+        return Counter(
+            zip(
+                titres,
+                table["Platform"],
+                table["Release_Date"]
+            )
+        )
+
+    autres_ok = (
+        set(colonnes_stables).issubset(df.columns)
+        and signatures_stables(df)
+        == signatures_stables(source_df)
+    )
+
+    print(
+        "[OK] Autres données conservées"
+        if autres_ok
+        else "[ERREUR] Des titres, plateformes ou "
+             "dates ont été modifiés"
+    )
 
 # %% [markdown]
 # ## 5. Dates
@@ -206,6 +527,78 @@ print(
 # Un `NaT` n'est pas forcément une erreur de nettoyage : `Unknown` signifie que la date est réellement inconnue, et `NaT` le représente honnêtement. Inventer une date (ex. le 1er janvier) fausserait les analyses, alors qu'un `NaT` est ignoré par les calculs et reste détectable.
 
 # %% [markdown]
+# ## 5.1 Tests
+# %%
+import pandas as pd
+
+# Valeurs d'origine, avant conversion
+source = dates_brutes.astype("string").str.strip()
+
+dates_connues = (
+    source.notna()
+    & source.ne("Unknown").fillna(False)
+)
+
+dates_inconnues = ~dates_connues
+
+# 1. Type datetime
+type_ok = pd.api.types.is_datetime64_any_dtype(
+    df["Release_Date"]
+)
+
+print(
+    "[OK] Type datetime pandas"
+    if type_ok
+    else "[ERREUR] Type datetime incorrect"
+)
+
+if type_ok:
+
+    # 2. Aucune date connue perdue
+    conversion_ok = (
+        dates_connues.any()
+        and df.loc[
+            dates_connues, "Release_Date"
+        ].notna().all()
+    )
+
+    print(
+        "[OK] Dates connues conservées"
+        if conversion_ok
+        else "[ERREUR] Des dates connues ont été perdues"
+    )
+
+    # 3. Dates inconnues toujours absentes
+    inconnues_ok = df.loc[
+        dates_inconnues, "Release_Date"
+    ].isna().all()
+
+    print(
+        "[OK] Dates inconnues conservées en NaT"
+        if inconnues_ok
+        else "[ERREUR] Dates inconnues incorrectes"
+    )
+
+    # 4. Vérification d'une date française ambiguë
+    exemple = source.eq("05/01/1996").fillna(False)
+
+    if not exemple.any():
+        print(
+            "[ERREUR] Exemple 05/01/1996 introuvable "
+            "dans dates_brutes"
+        )
+    else:
+        format_ok = df.loc[
+            exemple, "Release_Date"
+        ].eq(pd.Timestamp("1996-01-05")).all()
+
+        print(
+            "[OK] Format français respecté"
+            if format_ok
+            else "[ERREUR] Format français mal interprété"
+        )
+
+# %% [markdown]
 # ## 6. Prix aberrants et contrôle final
 
 # %%
@@ -213,6 +606,101 @@ print(
 
 # %% [markdown]
 # TODO: bilan (lignes conservées / éliminées / limites persistantes).
+
+# %% [markdown]
+# ## 6.1 Tests
+# %%
+import pandas as pd
+
+# 1. Vérifier le DataFrame et sa copie
+avant = globals().get("df_avant_filtrage")
+final = globals().get("df")
+
+structure_ok = (
+    isinstance(avant, pd.DataFrame)
+    and isinstance(final, pd.DataFrame)
+    and not avant.empty
+    and not final.empty
+    and list(avant.columns) == list(final.columns)
+    and "Price_Eur" in final.columns
+)
+
+print(
+    "[OK] DataFrame et copie disponibles"
+    if structure_ok
+    else "[ERREUR] DataFrame ou copie incorrecte"
+)
+
+if structure_ok:
+
+    # 2. Vérifier les anomalies présentes dans la copie
+    prix_avant = pd.to_numeric(
+        avant["Price_Eur"], errors="coerce"
+    )
+
+    capture_ok = (
+        prix_avant.notna().all()
+        and (
+            prix_avant.le(0) | prix_avant.ge(1000)
+        ).any()
+    )
+
+    print(
+        "[OK] Copie contenant les prix aberrants"
+        if capture_ok
+        else "[ERREUR] Vérifiez df_avant_filtrage"
+    )
+
+    # 3. Vérifier les prix conservés
+    prix = pd.to_numeric(
+        final["Price_Eur"], errors="coerce"
+    )
+
+    prix_ok = (
+        pd.api.types.is_numeric_dtype(final["Price_Eur"])
+        and prix.notna().all()
+        and prix.gt(0).all()
+        and prix.lt(1000).all()
+    )
+
+    print(
+        "[OK] Prix dans l'intervalle demandé"
+        if prix_ok
+        else "[ERREUR] Prix manquants ou hors limites"
+    )
+
+    # 4. Vérifier les doublons exacts
+    doublons_ok = not final.duplicated().any()
+
+    print(
+        "[OK] Aucun doublon exact restant"
+        if doublons_ok
+        else "[ERREUR] Des doublons subsistent"
+    )
+
+    # 5. Vérifier les enregistrements conservés
+    def signatures(table):
+        valeurs = table.astype(object).where(
+            table.notna(), None
+        )
+        return set(
+            valeurs.itertuples(index=False, name=None)
+        )
+
+    lignes_valides = avant.loc[
+        prix_avant.gt(0) & prix_avant.lt(1000)
+    ]
+
+    contenu_ok = (
+        signatures(final) == signatures(lignes_valides)
+    )
+
+    print(
+        "[OK] Enregistrements valides conservés"
+        if contenu_ok
+        else "[ERREUR] Des lignes valides ont été "
+             "supprimées ou des données modifiées"
+    )
 
 # %% [markdown]
 # ## 7. Export et bilan
@@ -225,10 +713,311 @@ print(
 # TODO: 5 à 8 lignes (données initiales, modifications, résultat final, améliorations).
 
 # %% [markdown]
+# ## 7.1 Tests
+# %%
+from pathlib import Path
+from collections import Counter
+import pandas as pd
+
+# Localiser le CSV exporté
+chemins = [
+    Path("../data/clean_games.csv"),
+    Path("data/clean_games.csv"),
+]
+
+fichier = next(
+    (p for p in chemins if p.is_file()),
+    None
+)
+
+if fichier is None:
+    print("[ERREUR] Fichier CSV introuvable")
+
+else:
+    try:
+        controle = pd.read_csv(fichier)
+    except (OSError, ValueError, UnicodeError) as erreur:
+        print(
+            "[ERREUR] CSV illisible :",
+            type(erreur).__name__
+        )
+    else:
+        # 1. Vérifier la lecture
+        lecture_ok = not controle.empty
+
+        print(
+            "[OK] CSV exporté et relisible"
+            if lecture_ok
+            else "[ERREUR] CSV vide"
+        )
+
+        # 2. Vérifier les colonnes métier
+        colonnes_attendues = [
+            "Title",
+            "Genre",
+            "Platform",
+            "Release_Date",
+            "Price_Eur",
+        ]
+
+        df_ok = (
+            isinstance(globals().get("df"), pd.DataFrame)
+            and not df.empty
+        )
+
+        colonnes_ok = (
+            list(controle.columns) == colonnes_attendues
+            and df_ok
+            and list(df.columns) == colonnes_attendues
+        )
+
+        print(
+            "[OK] Cinq colonnes métier, sans index"
+            if colonnes_ok
+            else "[ERREUR] Colonnes ou DataFrame incorrects"
+        )
+
+        if lecture_ok and colonnes_ok:
+
+            # 3. Vérifier le nombre de lignes
+            lignes_ok = len(controle) == len(df)
+
+            print(
+                "[OK] Nombre de lignes conservé"
+                if lignes_ok
+                else "[ERREUR] Nombre de lignes incorrect"
+            )
+
+            # 4. Vérifier les dates
+            dates_exportees = pd.to_datetime(
+                controle["Release_Date"],
+                errors="coerce",
+                format="mixed"
+            )
+
+            dates_ok = (
+                controle["Release_Date"].isna().sum()
+                == df["Release_Date"].isna().sum()
+                and (
+                    controle["Release_Date"].notna()
+                    == dates_exportees.notna()
+                ).all()
+            )
+
+            print(
+                "[OK] Dates inconnues préservées"
+                if dates_ok
+                else "[ERREUR] Dates manquantes "
+                     "ou invalides"
+            )
+
+            # 5. Vérifier la fidélité du contenu
+            def signatures(table):
+                donnees = table[
+                    colonnes_attendues
+                ].copy()
+
+                donnees["Release_Date"] = (
+                    pd.to_datetime(
+                        donnees["Release_Date"],
+                        errors="coerce",
+                        format="mixed"
+                    ).dt.strftime("%Y-%m-%d %H:%M:%S")
+                )
+
+                donnees["Price_Eur"] = pd.to_numeric(
+                    donnees["Price_Eur"],
+                    errors="coerce"
+                )
+
+                donnees = donnees.astype(object).where(
+                    donnees.notna(), None
+                )
+
+                return Counter(
+                    donnees.itertuples(
+                        index=False, name=None
+                    )
+                )
+
+            contenu_ok = (
+                signatures(controle) == signatures(df)
+            )
+
+            print(
+                "[OK] Contenu fidèle au DataFrame"
+                if contenu_ok
+                else "[ERREUR] Des valeurs exportées "
+                     "sont différentes"
+            )
+
+# %% [markdown]
 # ## 8. Chargement MongoDB
 
 # %%
 # TODO: connexion, `collection` = retro_games.clean_games, documents, insertion idempotente, contrôle
+
+# %% [markdown]
+# ## 8.1 Tests
+# Dans le terminal :
+# ```bash
+# docker compose ps
+# python -m pip show pymongo
+# ```
+# %%
+from collections import Counter
+from datetime import datetime
+from math import isfinite
+import pandas as pd
+
+colonnes = [
+    "Title",
+    "Genre",
+    "Platform",
+    "Release_Date",
+    "Price_Eur",
+]
+
+# 1. Vérifier le DataFrame
+df_source = globals().get("df")
+
+df_ok = (
+    isinstance(df_source, pd.DataFrame)
+    and not df_source.empty
+    and list(df_source.columns) == colonnes
+)
+
+print(
+    "[OK] DataFrame final disponible"
+    if df_ok
+    else "[ERREUR] DataFrame absent ou incorrect"
+)
+
+# 2. Vérifier la collection ciblée
+collection_mongo = globals().get("collection")
+
+collection_ok = (
+    getattr(collection_mongo, "full_name", None)
+    == "retro_games.clean_games"
+)
+
+print(
+    "[OK] Collection retro_games.clean_games"
+    if collection_ok
+    else "[ERREUR] Base ou collection incorrecte"
+)
+
+if df_ok and collection_ok:
+
+    # 3. Lire les documents stockés
+    try:
+        documents = list(collection_mongo.find({}))
+    except Exception as erreur:
+        print(
+            "[ERREUR] Lecture MongoDB impossible :",
+            type(erreur).__name__
+        )
+    else:
+        nombre_ok = len(documents) == len(df_source)
+
+        print(
+            "[OK] Nombre de documents cohérent"
+            if nombre_ok
+            else "[ERREUR] Nombre de documents incorrect"
+        )
+
+        # 4. Vérifier les champs des documents
+        champs_ok = (
+            bool(documents)
+            and all(
+                set(doc) == set(colonnes) | {"_id"}
+                for doc in documents
+            )
+        )
+
+        print(
+            "[OK] Cinq champs métier et _id"
+            if champs_ok
+            else "[ERREUR] Champs manquants "
+                 "ou supplémentaires"
+        )
+
+        if champs_ok:
+
+            # 5. Vérifier les prix numériques
+            prix_ok = all(
+                isinstance(doc["Price_Eur"], (int, float))
+                and not isinstance(doc["Price_Eur"], bool)
+                and isfinite(doc["Price_Eur"])
+                for doc in documents
+            )
+
+            print(
+                "[OK] Prix numériques"
+                if prix_ok
+                else "[ERREUR] Types des prix incorrects"
+            )
+
+            # 6. Vérifier les dates et les null
+            dates_ok = (
+                all(
+                    doc["Release_Date"] is None
+                    or isinstance(
+                        doc["Release_Date"], datetime
+                    )
+                    for doc in documents
+                )
+                and sum(
+                    doc["Release_Date"] is None
+                    for doc in documents
+                ) == int(df_source["Release_Date"].isna().sum())
+            )
+
+            print(
+                "[OK] Dates et valeurs null correctes"
+                if dates_ok
+                else "[ERREUR] Dates ou valeurs null "
+                     "incorrectes"
+            )
+
+            # 7. Comparer les documents au DataFrame
+            if prix_ok and dates_ok:
+
+                def signature(ligne):
+                    date = ligne["Release_Date"]
+
+                    date = (
+                        None
+                        if pd.isna(date)
+                        else pd.Timestamp(date).strftime(
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+                    )
+
+                    return (
+                        ligne["Title"],
+                        ligne["Genre"],
+                        ligne["Platform"],
+                        date,
+                        float(ligne["Price_Eur"]),
+                    )
+
+                contenu_ok = (
+                    Counter(
+                        signature(doc) for doc in documents
+                    )
+                    == Counter(
+                        signature(ligne)
+                        for ligne in df_source.to_dict("records")
+                    )
+                )
+
+                print(
+                    "[OK] Contenu fidèle au DataFrame"
+                    if contenu_ok
+                    else "[ERREUR] Documents différents "
+                         "du DataFrame"
+                )
 
 # %% [markdown]
 # ### Bilan ETL
