@@ -22,7 +22,8 @@ import pandas as pd
 
 df = pd.read_csv("../data/retro_games_corrupted.csv")
 
-df.head(5)
+# repr() wraps each value in quotes so leading/trailing spaces are visible
+df.head(5).map(repr)
 
 # %% [markdown]
 # ### Mes observations
@@ -102,10 +103,44 @@ print(f"Count of duplicates : {duplicate_count}")
 # ## 3. Titres harmonisés
 
 # %%
+exceptions_official_titles = [
+    "Final Fantasy VII",
+    "Street Fighter II",
+    "GoldenEye 007",
+    "Pokémon Red",
+    "Pac-Man",
+    "Sonic the Hedgehog",
+    "The Legend of Zelda",
+]
+
 # TODO: espaces, casse, noms particuliers préservés, titres distincts
+df["Title"] = df["Title"].str.strip() # Remove leading/trailing spaces
+df["Title"] = df["Title"].str.replace(r"\s+", " ", regex=True) # Remove duplicate spaces
+
+exceptions = {title.casefold(): title for title in exceptions_official_titles}
+
+def normalize_title(title):
+    if pd.isna(title):  # keep missing titles as-is (casefold would crash on NaN)
+        return title
+    return exceptions.get(title.casefold(), title.title())
+
+df["Title"] = df["Title"].map(normalize_title)
+
+# Titres distincts après transformation
+titres_distincts = sorted(df["Title"].dropna().unique())
+print(f"{len(titres_distincts)} titres distincts :")
+for t in titres_distincts:
+    print(repr(t))
 
 # %% [markdown]
-# TODO: limite d'une normalisation automatique naïve.
+# ### Limite d'une normalisation automatique naïve
+#
+# `str.title()` met une majuscule à chaque mot sans comprendre le sens du titre :
+# - **Chiffres romains** : `"final fantasy vii".title()` donne `Final Fantasy Vii` et non `Final Fantasy VII` ; `Street Fighter Ii` pareil. Seule la liste d'exceptions corrige ces cas, donc tout titre absent de la liste (ex. `Final Fantasy Xiv`) serait mal écrit.
+# - **Noms de marque** : `GoldenEye` deviendrait `Goldeneye`, et les apostrophes donnent `Assassin'S`.
+# - **Petits mots** : `The Legend Of Zelda` au lieu de `The Legend of Zelda`.
+#
+# Une règle automatique ne peut pas deviner l'écriture officielle : il faut une liste de référence validée à la main.
 
 # %% [markdown]
 # ## 4. Valeurs manquantes
@@ -152,4 +187,4 @@ print(f"Count of duplicates : {duplicate_count}")
 
 # %% [markdown]
 # ### Bilan ETL
-# TODO: Extract, Transform, Load, contrôles réalisés, comportement à la 2e exécution.
+# TODO: Extract, Transform, Load, contrôles réalisés, comportement à ln.
