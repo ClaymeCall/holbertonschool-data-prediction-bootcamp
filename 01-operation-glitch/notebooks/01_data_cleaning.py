@@ -929,6 +929,18 @@ print(f"Documents stockés  : {documents_stockes}")
 print(f"Chargement cohérent : {'[OK]' if documents_stockes == len(df) else '[ERREUR]'}")
 
 # %% [markdown]
+# ### Contrôle dans MongoDB Compass
+# `localhost:27017` → `retro_games` → `clean_games`
+#
+# - Date inconnue enregistrée en `null`, prix numérique (`Pac-Man`) :
+#
+# ![Date null dans Compass](../assets/captures/compass_date_null.png)
+#
+# - Dates connues en `ISODate` (type date MongoDB), prix numériques (`Mortal Kombat`, `Final Fantasy VII`) :
+#
+# ![Dates ISODate et prix dans Compass](../assets/captures/compass_dates_prix.png)
+
+# %% [markdown]
 # ## 8.1 Tests
 # Dans le terminal :
 # ```bash
