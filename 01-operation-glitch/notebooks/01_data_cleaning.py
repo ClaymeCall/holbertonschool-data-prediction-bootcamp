@@ -733,11 +733,28 @@ if structure_ok:
 # ## 7. Export et bilan
 
 # %%
-# TODO: export data/clean_games.csv (sans index), relecture dans df_export
+chemin_export = Path("../data/clean_games.csv")
+
+# Export sans colonne d'index
+df.to_csv(chemin_export, index=False)
+
+# Relecture dans une nouvelle variable
+df_export = pd.read_csv(chemin_export)
+
+print(f"Colonnes identiques : {list(df_export.columns) == list(df.columns)}")
+print(f"Colonnes : {list(df_export.columns)}")
+print(f"Lignes : df = {len(df)} | df_export = {len(df_export)}")
+print(f"Dates manquantes : df = {df['Release_Date'].isna().sum()} | df_export = {df_export['Release_Date'].isna().sum()}")
+print()
+print(df_export.head(5).to_string())
 
 # %% [markdown]
 # ## Bilan du nettoyage
-# TODO: 5 à 8 lignes (données initiales, modifications, résultat final, améliorations).
+# - **Données initiales** : 275 lignes et 5 colonnes, avec 26 doublons exacts, des titres incohérents, des genres et prix manquants, trois formats de dates et des prix aberrants.
+# - **Modifications** : suppression des doublons exacts, harmonisation des titres (espaces, casse, noms officiels préservés), `Unknown` pour les genres manquants, prix manquants comblés par la médiane (31.8 €), conversion des dates en `datetime`.
+# - **Filtrage** : 17 prix hors de ]0 ; 1 000[ et 1 nouveau doublon éliminés.
+# - **Résultat final** : 231 lignes exportées dans `data/clean_games.csv`, sans index.
+# - **À améliorer** : 28 dates restent inconnues (`NaT`), les prix comblés sont des valeurs imputées, et les titres absents de la liste d'exceptions restent exposés aux erreurs de `.title()`.
 
 # %% [markdown]
 # ## 7.1 Tests
