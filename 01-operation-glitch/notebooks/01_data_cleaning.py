@@ -178,10 +178,32 @@ print(f"Médiane utilisée : {median_price}")
 # ## 5. Dates
 
 # %%
-# TODO: dates_brutes = df["Release_Date"].copy(), puis conversion datetime (NaT pour inconnues)
+# Copie avant toute conversion
+dates_brutes = df["Release_Date"].copy()
+
+# Valeurs "Unknown" = date inconnue (pas une vraie date)
+unknown_count = (dates_brutes == "Unknown").sum()
+
+# Un format explicite par motif ; errors="coerce" -> NaT si la valeur ne correspond pas.
+# Format explicite obligatoire : sinon, 05/01/1996 pourrait être lu comme le 1er mai.
+formats = ["%d/%m/%Y", "%Y-%m-%d", "%b %d, %Y"]
+parsed = [pd.to_datetime(dates_brutes, format=f, errors="coerce") for f in formats]
+
+df["Release_Date"] = parsed[0].combine_first(parsed[1]).combine_first(parsed[2])
+
+print(f"Type de la colonne : {df['Release_Date'].dtype}")
+print(f"Dates inconnues (Unknown) : {unknown_count}")
+print(f"NaT après conversion : {df['Release_Date'].isna().sum()}")
+print("\nExemples (brut -> converti) :")
+print(
+    pd.DataFrame({"brut": dates_brutes, "converti": df["Release_Date"]})
+    .dropna(subset=["converti"])
+    .sample(6, random_state=0)
+    .to_string()
+)
 
 # %% [markdown]
-# TODO: pourquoi NaT n'est pas forcément une erreur de nettoyage.
+# Un `NaT` n'est pas forcément une erreur de nettoyage : `Unknown` signifie que la date est réellement inconnue, et `NaT` le représente honnêtement. Inventer une date (ex. le 1er janvier) fausserait les analyses, alors qu'un `NaT` est ignoré par les calculs et reste détectable.
 
 # %% [markdown]
 # ## 6. Prix aberrants et contrôle final
