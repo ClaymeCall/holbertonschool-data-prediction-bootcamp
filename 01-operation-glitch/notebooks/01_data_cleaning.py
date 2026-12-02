@@ -932,13 +932,11 @@ print(f"Chargement cohérent : {'[OK]' if documents_stockes == len(df) else '[ER
 # ### Contrôle dans MongoDB Compass
 # `localhost:27017` → `retro_games` → `clean_games`
 #
-# - Date inconnue enregistrée en `null`, prix numérique (`Pac-Man`) :
+# Trois documents examinés :
+# - `Pokémon Red` : date inconnue enregistrée en `null`, prix numérique ;
+# - `Mortal Kombat` et `Final Fantasy VII` : dates connues en `ISODate` (type date MongoDB), prix numériques.
 #
-# ![Date null dans Compass](../assets/captures/compass_date_null.png)
-#
-# - Dates connues en `ISODate` (type date MongoDB), prix numériques (`Mortal Kombat`, `Final Fantasy VII`) :
-#
-# ![Dates ISODate et prix dans Compass](../assets/captures/compass_dates_prix.png)
+# ![Documents dans Compass](../assets/captures/compass_documents.png)
 
 # %% [markdown]
 # ## 8.1 Tests
