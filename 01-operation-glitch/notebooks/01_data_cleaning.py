@@ -154,10 +154,25 @@ for t in titres_distincts:
 # ## 4. Valeurs manquantes
 
 # %%
-# TODO: manquants AVANT, Genre -> "Unknown", médiane de Price_Eur (round(..., 2)), manquants APRÈS
+# Valeurs manquantes par colonne AVANT modification
+print("Manquants avant :")
+print(df.isna().sum())
+
+# Genre -> "Unknown"
+df["Genre"] = df["Genre"].fillna("Unknown")
+
+# Médiane des prix existants (après doublons, avant filtrage des aberrants)
+median_price = round(df["Price_Eur"].median(), 2)
+df["Price_Eur"] = df["Price_Eur"].fillna(median_price)
+
+# Contrôle APRÈS
+print("\nManquants après :")
+print(df[["Genre", "Price_Eur"]].isna().sum())
+print(f"Médiane utilisée : {median_price}")
 
 # %% [markdown]
-# TODO: pourquoi la médiane plutôt que la moyenne.
+# La médiane n'est pas beaucoup modifiée par quelques outliers (ex. 9999 €), contrairement à la moyenne.
+# Elle donne donc un prix de remplacement plus représentatif.
 
 # %% [markdown]
 # ## 5. Dates
