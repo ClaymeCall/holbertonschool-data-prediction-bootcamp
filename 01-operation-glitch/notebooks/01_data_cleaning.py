@@ -602,10 +602,37 @@ if type_ok:
 # ## 6. Prix aberrants et contrôle final
 
 # %%
-# TODO: df_avant_filtrage = df.copy(), compteurs, filtre 0 < prix < 1000, 2e passe doublons
+# Copie indépendante avant toute suppression
+df_avant_filtrage = df.copy()
+
+# Compteurs AVANT filtrage
+prix_non_positifs = (df["Price_Eur"] <= 0).sum()
+prix_trop_eleves = (df["Price_Eur"] >= 1000).sum()
+print(f"Prix non positifs : {prix_non_positifs}")
+print(f"Prix à 1 000 € ou plus : {prix_trop_eleves}")
+print(f"Lignes avant filtrage : {len(df)}")
+
+# Filtre : 0 < prix < 1000
+df = df[(df["Price_Eur"] > 0) & (df["Price_Eur"] < 1000)]
+print(f"Lignes après filtrage : {len(df)}")
+
+# 2e passe de doublons exacts (titres harmonisés, prix comblés)
+doublons_apres = df.duplicated().sum()
+print(f"Doublons après harmonisation : {doublons_apres}")
+df = df.drop_duplicates().reset_index(drop=True)
+
+# Contrôles finaux
+print(f"Prix min : {df['Price_Eur'].min()} | Prix max : {df['Price_Eur'].max()}")
+print(f"Doublons exacts restants : {df.duplicated().sum()}")
+print(f"Dates inconnues (NaT) conservées : {df['Release_Date'].isna().sum()}")
+print(f"Lignes finales : {len(df)}")
+print(f"Lignes éliminées au total : {len(df_avant_filtrage) - len(df)}")
 
 # %% [markdown]
-# TODO: bilan (lignes conservées / éliminées / limites persistantes).
+# **Bilan** : 249 lignes avant filtrage, 231 conservées, 18 éliminées.
+# - **Éliminées** : 17 lignes dont le prix est ≤ 0 (11) ou ≥ 1 000 € (6), puis 1 nouveau doublon exact apparu après l'harmonisation des titres et le comblement des prix.
+# - **Conservées** : toutes les autres lignes, y compris les 28 dont la date est inconnue (`NaT`).
+# - **Limites persistantes** : les dates inconnues restent inconnues ; les prix manquants comblés par la médiane sont des valeurs imputées, pas des prix réels ; la plage 0–1 000 € est une règle propre à cet exercice, pas une vérité sur le marché.
 
 # %% [markdown]
 # ## 6.1 Tests
