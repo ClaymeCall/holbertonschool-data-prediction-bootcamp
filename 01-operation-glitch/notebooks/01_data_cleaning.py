@@ -93,8 +93,16 @@ elif df_ok:
 # ## 2. Doublons
 
 # %%
-duplicate_count = len(df.duplicated())
+# Doublons exacts : toutes les colonnes identiques (la 1re occurrence n'est pas comptée)
+duplicate_count = df.duplicated().sum()
 print(f"Count of duplicates : {duplicate_count}")
+
+# Exemples : toutes les lignes concernées (originales + copies), regroupées
+print(df[df.duplicated(keep=False)].sort_values(list(df.columns)).head(10).to_string())
+
+# Suppression (on garde la 1re occurrence)
+df = df.drop_duplicates().reset_index(drop=True)
+print(f"Lignes restantes : {len(df)}")
 
 # %% [markdown]
 # Deux jeux avec le même titre ne sont pas forcément des doublons parfaits car ils peuvent différer dans une autre colonne.
