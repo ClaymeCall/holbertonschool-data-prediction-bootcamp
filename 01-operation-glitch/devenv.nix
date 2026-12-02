@@ -14,6 +14,7 @@
   packages = with pkgs;[
     python313Packages.jupytext
     watchexec
+    mongodb-compass
   ];
 
   # `devenv up`: on each save of the .py, refresh and execute the paired .ipynb
