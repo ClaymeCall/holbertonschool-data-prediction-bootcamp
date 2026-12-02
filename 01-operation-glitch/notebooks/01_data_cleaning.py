@@ -899,7 +899,34 @@ else:
 # ## 8. Chargement MongoDB
 
 # %%
-# TODO: connexion, `collection` = retro_games.clean_games, documents, insertion idempotente, contrôle
+from pymongo import MongoClient
+
+# Connexion et vérification que le serveur répond
+client = MongoClient("mongodb://localhost:27017", serverSelectionTimeoutMS=3000)
+client.admin.command("ping")
+print("Connexion MongoDB : [OK]")
+
+collection = client["retro_games"]["clean_games"]
+
+# Documents : un dict par ligne, types compatibles BSON
+documents = df.to_dict("records")
+for doc in documents:
+    # NaT -> None (null), Timestamp pandas -> datetime Python
+    doc["Release_Date"] = (
+        None if pd.isna(doc["Release_Date"]) else doc["Release_Date"].to_pydatetime()
+    )
+    doc["Price_Eur"] = float(doc["Price_Eur"])
+
+print(f"Documents préparés : {len(documents)}")
+
+# Idempotence : on vide UNIQUEMENT cette collection avant le chargement du lot
+collection.delete_many({})
+collection.insert_many(documents)
+
+# Contrôle de quantité
+documents_stockes = collection.count_documents({})
+print(f"Documents stockés  : {documents_stockes}")
+print(f"Chargement cohérent : {'[OK]' if documents_stockes == len(df) else '[ERREUR]'}")
 
 # %% [markdown]
 # ## 8.1 Tests
@@ -1065,4 +1092,8 @@ if df_ok and collection_ok:
 
 # %% [markdown]
 # ### Bilan ETL
-# TODO: Extract, Transform, Load, contrôles réalisés, comportement à ln.
+# - **Extract** : lecture de `retro_games_corrupted.csv` dans un DataFrame pandas, sans modifier le fichier source.
+# - **Transform** : suppression des doublons, harmonisation des titres, `Unknown` pour les genres, médiane pour les prix manquants, conversion des dates (`NaT` pour les inconnues) et filtrage des prix hors de ]0 ; 1 000[.
+# - **Load** : conversion du DataFrame final en documents (prix `float`, dates `datetime` ou `None`) puis `insert_many` dans `retro_games.clean_games`.
+# - **Contrôles** : le nombre de documents stockés égale le nombre de lignes du DataFrame, et le test local valide champs, types et contenu.
+# - **Seconde exécution** : la collection est vidée avant chaque insertion, donc le nombre de documents reste identique et aucun doublon n'est créé.
