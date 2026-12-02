@@ -1,0 +1,545 @@
+# ---
+# jupyter:
+#   jupytext:
+#     cell_metadata_filter: -all
+#     formats: ipynb,py:percent
+#     text_representation:
+#       extension: .py
+#       format_name: percent
+#       format_version: '1.3'
+#       jupytext_version: 1.19.6
+# ---
+
+# %% [markdown]
+# # Survie à l’Apocalypse Zombie
+
+# %% [markdown]
+# ## 0. Préparation du Bunker
+
+# %%
+import sys
+
+import pandas
+import sklearn
+import matplotlib
+import seaborn
+
+print(f"Python : {sys.version.split()[0]}")
+print(f"pandas : {pandas.__version__}")
+print(f"scikit-learn : {sklearn.__version__}")
+print(f"Matplotlib : {matplotlib.__version__}")
+print(f"Seaborn : {seaborn.__version__}")
+
+# %% [markdown]
+# ## 0.1 Tests
+# %%
+import sys
+from pathlib import Path
+
+import pandas
+import sklearn
+import matplotlib
+import seaborn
+import ipykernel
+
+racine = Path.cwd().resolve()
+if racine.name == "notebooks":
+    racine = racine.parent
+
+assert (3, 10) <= sys.version_info[:2] <= (3, 13), "Version Python incompatible"
+
+environnements = {
+    (racine / nom).resolve() for nom in (".venv", "venv")
+}
+assert Path(sys.prefix).resolve() in environnements, "Mauvais noyau Python"
+assert sys.prefix != sys.base_prefix, "Environnement virtuel non actif"
+
+fichiers = [
+    "data/zombie_survival.csv",
+    "data/dictionnaire_donnees.md",
+    "requirements.txt",
+    ".gitignore",
+    "README.md",
+    "notebooks/03_machine_learning.ipynb",
+]
+
+for fichier in fichiers:
+    assert (racine / fichier).is_file(), f"Fichier absent : {fichier}"
+
+print("[OK] Environnement, dépendances et fichiers vérifiés")
+
+# %% [markdown]
+# ## 1. Les archives du bunker - Target et Features
+
+# %%
+import pandas as pd
+
+df = pd.read_csv("../data/zombie_survival.csv")
+
+# TODO : 5 premières lignes, dimensions, types, valeurs manquantes
+# TODO : distribution de survived
+# TODO : y (Series) et X (DataFrame sans la cible), aperçus et colonnes de X
+
+# %% [markdown]
+# TODO : expliquer en deux phrases la signification des étiquettes 0 et 1.
+
+# %% [markdown]
+# ### Audit initial
+#
+# TODO : une observation sur la répartition des classes, une sur la qualité des données.
+# Ne pas nettoyer les valeurs manquantes à cette étape.
+
+# %% [markdown]
+# ## 1.1 Tests
+# %%
+from pathlib import Path
+import pandas as pd
+
+try:
+    racine = Path.cwd().resolve()
+    if racine.name in ("notebook", "notebooks"):
+        racine = racine.parent
+
+    source = pd.read_csv(racine / "data" / "zombie_survival.csv")
+    donnees = globals().get("df")
+    features = globals().get("X")
+    cible = globals().get("y")
+    colonnes = ["age", "speed_kmh", "weapon", "rations"]
+
+    assert isinstance(donnees, pd.DataFrame), "df absent ou invalide"
+    assert isinstance(features, pd.DataFrame), "X absent ou invalide"
+    assert isinstance(cible, pd.Series), "y doit être une Series pandas"
+
+    pd.testing.assert_frame_equal(donnees, source, check_dtype=False)
+
+    assert features.columns.is_unique, "Colonnes dupliquées dans X"
+    assert set(features.columns) == set(colonnes), "Variables explicatives incorrectes"
+    assert "survived" not in features.columns, "Fuite de la cible dans X"
+    assert features.index.equals(cible.index), "X et y ne sont pas alignés"
+
+    pd.testing.assert_frame_equal(
+        features[colonnes], source[colonnes], check_dtype=False
+    )
+    pd.testing.assert_series_equal(cible, source["survived"], check_dtype=False)
+
+    print("[OK] Données originales, features et cible vérifiées")
+except (AssertionError, OSError, ValueError, TypeError, KeyError) as erreur:
+    print(f"[ERREUR] Audit initial : {erreur}")
+
+# %% [markdown]
+# ## 2. Le langage des machines - Valeurs manquantes et One-Hot Encoding
+
+# %%
+# TODO : nombre de valeurs manquantes de weapon dans X
+# TODO : remplacer ces valeurs par "Unknown" dans X (ne pas modifier df ni y)
+# TODO : One-Hot Encoding de weapon (préfixe weapon_), X conservé sous ce nom
+# TODO : colonnes, 5 premières lignes, valeurs manquantes restantes
+
+# %% [markdown]
+# ### Traitement des données
+#
+# TODO : pourquoi Unknown doit rester identifiable ; pourquoi une arme inconnue
+# n'est pas nécessairement une absence d'arme.
+
+# %% [markdown]
+# ## 2.1 Tests
+# %%
+from pathlib import Path
+import numpy as np
+import pandas as pd
+
+try:
+    racine = Path.cwd().resolve()
+    if racine.name in ("notebook", "notebooks"):
+        racine = racine.parent
+
+    source = pd.read_csv(racine / "data" / "zombie_survival.csv")
+    donnees = globals().get("df")
+    prepare = globals().get("X")
+    cible = globals().get("y")
+
+    assert isinstance(donnees, pd.DataFrame), "df absent ou invalide"
+    assert isinstance(prepare, pd.DataFrame), "X absent ou invalide"
+    assert isinstance(cible, pd.Series), "y absent ou invalide"
+    pd.testing.assert_frame_equal(donnees, source, check_dtype=False)
+    pd.testing.assert_series_equal(cible, source["survived"], check_dtype=False)
+    assert prepare.index.equals(source.index), "Observations supprimées, ajoutées ou réordonnées"
+    assert prepare.columns.is_unique, "Colonnes dupliquées"
+
+    numeriques = ["age", "speed_kmh", "rations"]
+    armes = source["weapon"].fillna("Unknown")
+    indicateurs = {f"weapon_{arme}" for arme in armes.unique()}
+    assert set(prepare.columns) == set(numeriques) | indicateurs, "Colonnes explicatives ou indicatrices incorrectes"
+    assert "weapon_Unknown" in prepare.columns, "Catégorie Unknown absente"
+    assert all(pd.api.types.is_numeric_dtype(prepare[c]) or
+               pd.api.types.is_bool_dtype(prepare[c]) for c in prepare.columns), "Données non numériques"
+    assert not prepare.isna().any().any(), "Valeurs manquantes dans X"
+    pd.testing.assert_frame_equal(prepare[numeriques], source[numeriques], check_dtype=False)
+
+    assert prepare[list(indicateurs)].isin([0, 1]).all().all(), "Indicateurs non binaires"
+    assert prepare[list(indicateurs)].astype(int).sum(axis=1).eq(1).all(), "Une seule arme active par observation attendue"
+
+    for arme in armes.unique():
+        obtenu = prepare[f"weapon_{arme}"].to_numpy(dtype=int)
+        attendu = armes.eq(arme).to_numpy(dtype=int)
+        assert np.array_equal(obtenu, attendu), f"Encodage incorrect : {arme}"
+
+    print("[OK] Données, cible, catégories et encodage vérifiés")
+except (AssertionError, OSError, ValueError, TypeError, KeyError) as erreur:
+    print(f"[ERREUR] Préparation des données : {erreur}")
+
+# %% [markdown]
+# ## 3. Le grand clivage - Séparer Train et Test
+
+# %%
+from sklearn.model_selection import train_test_split
+
+# TODO : train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+# TODO : dimensions des quatre objets, observations communes train/test
+# TODO : proportion de la classe 1 dans y_train et y_test
+
+# %% [markdown]
+# ### Séparation des données
+#
+# TODO : pourquoi le modèle ne doit pas recevoir le jeu test pendant .fit() ;
+# à quoi sert la stratification.
+
+# %% [markdown]
+# ## 3.1 Tests
+# %%
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import StratifiedShuffleSplit
+
+try:
+    features = globals().get("X")
+    cible = globals().get("y")
+    train = globals().get("X_train")
+    test = globals().get("X_test")
+    cible_train = globals().get("y_train")
+    cible_test = globals().get("y_test")
+
+    assert all(isinstance(t, pd.DataFrame) for t in (features, train, test)), "DataFrames manquants ou invalides"
+    assert all(isinstance(t, pd.Series) for t in (cible, cible_train, cible_test)), "Series manquantes ou invalides"
+    assert features.index.is_unique and features.index.equals(cible.index), "Index sources incohérents"
+    assert train.index.is_unique and test.index.is_unique, "Observations dupliquées"
+    assert train.index.equals(cible_train.index) and test.index.equals(cible_test.index), "Features et cibles non alignées"
+    assert set(train.index).isdisjoint(test.index), "Observations partagées entre train et test"
+    assert set(train.index) | set(test.index) == set(features.index), "Partition incomplète ou incorrecte"
+    assert len(test) == int(np.ceil(len(features) * 0.2)), "Taille du test incorrecte"
+    assert len(train) + len(test) == len(features), "Taille du train incorrecte"
+    assert train.columns.equals(features.columns) and test.columns.equals(features.columns), "Colonnes modifiées"
+
+    for sous_ensemble, etiquettes in ((train, cible_train), (test, cible_test)):
+        pd.testing.assert_frame_equal(
+            sous_ensemble, features.loc[sous_ensemble.index], check_dtype=False
+        )
+        pd.testing.assert_series_equal(
+            etiquettes, cible.loc[sous_ensemble.index], check_dtype=False
+        )
+
+    reference = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+    positions_train, positions_test = next(reference.split(features, cible))
+    assert set(train.index) == set(features.index[positions_train]), "Partition train différente de la référence stratifiée"
+    assert set(test.index) == set(features.index[positions_test]), "Partition test différente de la référence stratifiée"
+
+    print("[OK] Partition 80/20, observations, cibles et stratification vérifiées")
+except (AssertionError, ValueError, TypeError, KeyError) as erreur:
+    print(f"[ERREUR] Séparation train/test : {erreur}")
+
+# %% [markdown]
+# ## 4. Première IA - La Régression Logistique
+
+# %%
+from sklearn.linear_model import LogisticRegression
+
+# TODO : log_model = LogisticRegression(max_iter=...)
+# TODO : log_model.fit(X_train, y_train) uniquement
+# TODO : confirmation de l'entraînement (et nombre de variables reconnues)
+
+# %% [markdown]
+# ### Entraîner ou prédire ?
+#
+# TODO : différence entre .fit() et .predict() et données nécessaires à chacune.
+
+# %% [markdown]
+# ## 4.1 Tests
+# %%
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.utils.validation import check_is_fitted
+from sklearn.exceptions import NotFittedError
+
+try:
+    modele = globals().get("log_model")
+    train = globals().get("X_train")
+    cible_train = globals().get("y_train")
+
+    assert isinstance(modele, LogisticRegression), "log_model doit être une LogisticRegression"
+    assert isinstance(train, pd.DataFrame), "X_train absent ou invalide"
+    assert isinstance(cible_train, pd.Series), "y_train absent ou invalide"
+    assert train.index.equals(cible_train.index), "Features et cibles non alignées"
+
+    check_is_fitted(modele)
+    assert modele.n_features_in_ == train.shape[1], "Nombre de variables incorrect"
+    assert hasattr(modele, "feature_names_in_"), "Noms des variables d'entraînement absents"
+    assert list(modele.feature_names_in_) == list(train.columns), "Colonnes ou ordre incorrects"
+    assert np.array_equal(modele.classes_, [0, 1]), "Classes 0 et 1 attendues"
+    assert modele.coef_.shape == (1, train.shape[1]), "Dimensions des coefficients incorrectes"
+    assert modele.intercept_.shape == (1,), "Dimensions de l'intercept incorrectes"
+    assert np.isfinite(modele.coef_).all(), "Coefficients non finis"
+    assert np.isfinite(modele.intercept_).all(), "Intercept non fini"
+    assert np.all(modele.n_iter_ > 0), "Aucune itération d'entraînement détectée"
+
+    print("[OK] Modèle logistique entraîné, variables et classes vérifiées")
+except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError) as erreur:
+    print(f"[ERREUR] Régression logistique : {erreur}")
+
+# %% [markdown]
+# ## 5. Deuxième IA - L'Arbre de Décision
+
+# %%
+from sklearn.tree import DecisionTreeClassifier
+
+# TODO : tree_model = DecisionTreeClassifier(random_state=42, max_depth=None)
+# TODO : tree_model.fit(X_train, y_train) uniquement
+# TODO : confirmation de l'entraînement
+
+# %% [markdown]
+# ### Une comparaison équitable
+#
+# TODO : pourquoi les deux modèles doivent être évalués sur le même jeu test.
+
+# %% [markdown]
+# ## 5.1 Tests
+# %%
+import numpy as np
+import pandas as pd
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedShuffleSplit
+from sklearn.utils.validation import check_is_fitted
+from sklearn.exceptions import NotFittedError
+
+try:
+    arbre = globals().get("tree_model")
+    logistique = globals().get("log_model")
+    features = globals().get("X")
+    cible = globals().get("y")
+    train = globals().get("X_train")
+    test = globals().get("X_test")
+    cible_train = globals().get("y_train")
+    cible_test = globals().get("y_test")
+
+    assert isinstance(arbre, DecisionTreeClassifier), "tree_model doit être un DecisionTreeClassifier"
+    assert isinstance(logistique, LogisticRegression), "log_model absent ou invalide"
+    assert arbre.random_state == 42, "random_state=42 attendu"
+    assert arbre.max_depth is None, "Aucune limite de profondeur attendue"
+    check_is_fitted(arbre)
+    check_is_fitted(logistique)
+
+    assert all(isinstance(t, pd.DataFrame) for t in (features, train, test)), "DataFrames manquants"
+    assert all(isinstance(t, pd.Series) for t in (cible, cible_train, cible_test)), "Cibles manquantes"
+    assert features.index.is_unique and features.index.equals(cible.index), "Index sources incohérents"
+    assert train.index.is_unique and test.index.is_unique, "Observations dupliquées"
+    assert train.index.equals(cible_train.index) and test.index.equals(cible_test.index), "Cibles non alignées"
+
+    reference = StratifiedShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+    pos_train, pos_test = next(reference.split(features, cible))
+    assert set(train.index) == set(features.index[pos_train]), "Partition train modifiée"
+    assert set(test.index) == set(features.index[pos_test]), "Partition test modifiée"
+    for ensemble, etiquettes in ((train, cible_train), (test, cible_test)):
+        pd.testing.assert_frame_equal(ensemble, features.loc[ensemble.index], check_dtype=False)
+        pd.testing.assert_series_equal(etiquettes, cible.loc[ensemble.index], check_dtype=False)
+
+    for modele in (arbre, logistique):
+        assert modele.n_features_in_ == train.shape[1], "Nombre de variables incorrect"
+        assert list(modele.feature_names_in_) == list(train.columns), "Colonnes ou ordre incorrects"
+        assert np.array_equal(modele.classes_, [0, 1]), "Classes 0 et 1 attendues"
+
+    assert arbre.tree_.n_node_samples[0] == len(train), "Effectif à la racine incorrect"
+    assert arbre.tree_.node_count >= 1, "Arbre invalide"
+
+    print("[OK] Arbre entraîné, paramètres, modèles et partition vérifiés")
+except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError, KeyError) as erreur:
+    print(f"[ERREUR] Arbre de décision : {erreur}")
+
+# %% [markdown]
+# ## 6. Le Verdict - Baseline, Accuracy et Rappel
+
+# %%
+from sklearn.dummy import DummyClassifier
+from sklearn.metrics import accuracy_score, recall_score
+
+# TODO : baseline_model = DummyClassifier(strategy="most_frequent"), fit sur le train
+# TODO : pred_baseline, pred_log, pred_tree sur X_test uniquement
+# TODO : DataFrame scores (modele, accuracy, rappel_survivants) :
+#        Baseline, Logistique, Arbre
+
+# %% [markdown]
+# ### Interprétation des scores
+#
+# TODO : quels modèles dépassent la baseline en accuracy ? lequel retrouve le plus de
+# survivants ? quelques points d'écart prouvent-ils la fiabilité ? (chiffres à l'appui)
+
+# %% [markdown]
+# ## 6.1 Tests
+# %%
+import numpy as np
+import pandas as pd
+from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.utils.validation import check_is_fitted
+from sklearn.exceptions import NotFittedError
+
+try:
+    train = globals().get("X_train")
+    test = globals().get("X_test")
+    cible_train = globals().get("y_train")
+    cible_test = globals().get("y_test")
+    tableau = globals().get("scores")
+    baseline = globals().get("baseline_model")
+    logistique = globals().get("log_model")
+    arbre = globals().get("tree_model")
+
+    assert isinstance(train, pd.DataFrame) and isinstance(test, pd.DataFrame), "Jeux de données absents"
+    assert isinstance(cible_train, pd.Series) and isinstance(cible_test, pd.Series), "Cibles absentes"
+    assert train.index.equals(cible_train.index) and test.index.equals(cible_test.index), "Cibles non alignées"
+    assert set(train.index).isdisjoint(test.index), "Train et test se recouvrent"
+    assert set(cible_train.unique()) == set(cible_test.unique()) == {0, 1}, "Classes invalides"
+
+    assert isinstance(baseline, DummyClassifier), "DummyClassifier attendu"
+    assert baseline.strategy == "most_frequent", "Stratégie most_frequent attendue"
+    assert isinstance(logistique, LogisticRegression), "log_model invalide"
+    assert isinstance(arbre, DecisionTreeClassifier), "tree_model invalide"
+    for modele in (baseline, logistique, arbre):
+        check_is_fitted(modele)
+
+    frequences = cible_train.value_counts(normalize=True).reindex(baseline.classes_)
+    assert np.allclose(baseline.class_prior_, frequences), "Distribution apprise par la baseline incorrecte"
+
+    assert isinstance(tableau, pd.DataFrame), "scores absent ou invalide"
+    colonnes = ["modele", "accuracy", "rappel_survivants"]
+    assert tableau.columns.is_unique and set(colonnes).issubset(tableau.columns), "Colonnes de scores manquantes"
+    assert len(tableau) == 3 and tableau["modele"].is_unique, "Trois modèles uniques attendus"
+    assert set(tableau["modele"]) == {"Baseline", "Logistique", "Arbre"}, "Libellés des modèles incorrects"
+    assert all(pd.api.types.is_numeric_dtype(tableau[c]) for c in colonnes[1:]), "Métriques numériques attendues"
+    assert tableau[colonnes[1:]].apply(lambda c: c.between(0, 1)).all().all(), "Métriques hors de [0, 1]"
+
+    lignes = tableau.set_index("modele")
+    reel = cible_test.to_numpy()
+    positifs = reel == 1
+
+    for nom, modele, variable in (
+        ("Baseline", baseline, "pred_baseline"),
+        ("Logistique", logistique, "pred_log"),
+        ("Arbre", arbre, "pred_tree"),
+    ):
+        prediction = np.asarray(globals().get(variable))
+        assert prediction.shape == reel.shape, f"Dimensions incorrectes : {variable}"
+        assert np.isin(prediction, [0, 1]).all(), f"Étiquettes invalides : {variable}"
+        assert np.array_equal(prediction, modele.predict(test)), f"Prédictions incorrectes : {nom}"
+
+        # Contrôler les métriques par comptage des bonnes réponses.
+        exactitude = (prediction == reel).sum() / len(reel)
+        rappel = (prediction[positifs] == 1).sum() / positifs.sum()
+        assert np.isclose(lignes.loc[nom, "accuracy"], exactitude, rtol=1e-9, atol=1e-12), f"Accuracy incorrecte : {nom}"
+        assert np.isclose(lignes.loc[nom, "rappel_survivants"], rappel, rtol=1e-9, atol=1e-12), f"Rappel incorrect : {nom}"
+
+    print("[OK] Baseline, prédictions et six métriques vérifiées")
+except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError, KeyError) as erreur:
+    print(f"[ERREUR] Évaluation des modèles : {erreur}")
+
+# %% [markdown]
+# ## 7. Autopsie des erreurs - Matrice de Confusion
+
+# %%
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.metrics import confusion_matrix
+
+# TODO : best_model (meilleure accuracy entre log_model et tree_model) + best_predictions
+#        (sans réentraîner ; critère de départage si égalité)
+# TODO : cm = confusion_matrix(y_test, best_predictions, labels=[0, 1])
+# TODO : heatmap annotée : titre, axes « Réel » / « Prédit », étiquettes Mort (0) / Survivant (1)
+
+# %% [markdown]
+# ### Analyse des erreurs
+#
+# TODO : nombre de faux positifs, leur signification dans le scénario, définition d'un faux négatif.
+
+# %% [markdown]
+# ## 7.1 Tests
+# %%
+import numpy as np
+import pandas as pd
+from sklearn.utils.validation import check_is_fitted
+from sklearn.exceptions import NotFittedError
+
+try:
+    test = globals().get("X_test")
+    cible = globals().get("y_test")
+    logistique = globals().get("log_model")
+    arbre = globals().get("tree_model")
+    retenu = globals().get("best_model")
+    matrice = globals().get("cm")
+
+    assert isinstance(test, pd.DataFrame), "X_test absent ou invalide"
+    assert isinstance(cible, pd.Series), "y_test absent ou invalide"
+    assert test.index.equals(cible.index), "Observations et cibles non alignées"
+    assert set(cible.unique()) == {0, 1}, "Classes réelles invalides"
+    assert logistique is not None and arbre is not None, "Modèles manquants"
+    assert retenu is logistique or retenu is arbre, "Choisir l'un des deux modèles entraînés"
+
+    reel = cible.to_numpy()
+    for modele in (logistique, arbre):
+        check_is_fitted(modele)
+
+    exactitudes = [
+        np.mean(modele.predict(test) == reel)
+        for modele in (logistique, arbre)
+    ]
+    prediction = np.asarray(globals().get("best_predictions"))
+    assert prediction.shape == reel.shape, "Dimensions des prédictions incorrectes"
+    assert np.isin(prediction, [0, 1]).all(), "Étiquettes prédites invalides"
+    assert np.array_equal(prediction, retenu.predict(test)), "Prédictions du modèle retenu incorrectes"
+    assert np.isclose(np.mean(prediction == reel), max(exactitudes)), "Le modèle retenu n'a pas la meilleure accuracy"
+
+    assert isinstance(matrice, np.ndarray) and matrice.shape == (2, 2), "Matrice 2 × 2 attendue"
+    assert np.issubdtype(matrice.dtype, np.integer), "Effectifs entiers attendus"
+    assert (matrice >= 0).all(), "Effectifs négatifs"
+    assert matrice.sum() == len(reel), "Total de la matrice incorrect"
+
+    for classe_reelle in (0, 1):
+        for classe_predite in (0, 1):
+            effectif = np.count_nonzero(
+                (reel == classe_reelle) & (prediction == classe_predite)
+            )
+            assert matrice[classe_reelle, classe_predite] == effectif, (
+                f"Case incorrecte : réel {classe_reelle}, prédit {classe_predite}"
+            )
+
+    print("[OK] Modèle retenu, prédictions et quatre effectifs vérifiés")
+except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError) as erreur:
+    print(f"[ERREUR] Matrice de confusion : {erreur}")
+
+# %% [markdown]
+# ## Rapport du Bunker
+#
+# TODO : 8 à 12 lignes — composition des classes de survived, accuracy de la baseline et
+# des deux modèles, modèle retenu et justification, rappel des survivants et faux positifs,
+# au moins une limite (données fictives), conclusion en une phrase sur la décision
+# automatique dans la vraie vie.
+
+# %% [markdown]
+# ## 8.1 Grille de vérification (humaine)
+#
+# - [ ] Le titre `## Rapport du Bunker` est présent, suivi de 8 à 12 lignes de synthèse.
+# - [ ] La composition des classes correspond à l'audit de la tâche 1.
+# - [ ] Les trois accuracies et le choix du modèle correspondent aux résultats des tâches 6 et 7.
+# - [ ] Le rappel de la classe 1 et les faux positifs sont correctement expliqués à partir de vos résultats.
+# - [ ] Au moins une limite de l'expérience est expliquée, et le caractère fictif des données est rappelé.
+# - [ ] La conclusion répond à la question de la décision automatique et la justifie sans promettre une survie réelle.
+# - [ ] Après **Restart & Run All**, toutes les cellules s'exécutent dans l'ordre, sans erreur, et les résultats et graphiques demandés sont visibles.
