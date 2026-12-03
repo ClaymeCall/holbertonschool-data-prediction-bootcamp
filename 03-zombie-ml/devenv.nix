@@ -31,6 +31,9 @@
 
   # `devenv up`: start JupyterLab on the notebook (opens the browser)
   processes.jupyter-lab.exec = ''
+    # the .ipynb is generated from the .py; create it if it doesn't exist yet
+    [ -f notebooks/03_machine_learning.ipynb ] || \
+      jupytext --to ipynb notebooks/03_machine_learning.py --output notebooks/03_machine_learning.ipynb
     jupyter-lab notebooks/03_machine_learning.ipynb
   '';
 

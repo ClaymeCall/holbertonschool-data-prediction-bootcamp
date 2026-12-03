@@ -31,6 +31,9 @@
 
   # `devenv up`: start JupyterLab on the notebook (opens the browser)
   processes.jupyter-lab.exec = ''
+    # the .ipynb is generated from the .py; create it if it doesn't exist yet
+    [ -f notebooks/02_esport_analysis.ipynb ] || \
+      jupytext --to ipynb notebooks/02_esport_analysis.py --output notebooks/02_esport_analysis.ipynb
     jupyter-lab notebooks/02_esport_analysis.ipynb
   '';
 

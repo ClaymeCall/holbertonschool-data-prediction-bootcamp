@@ -32,6 +32,9 @@
 
   # `devenv up`: start JupyterLab on the notebook (opens the browser)
   processes.jupyter-lab.exec = ''
+    # the .ipynb is generated from the .py; create it if it doesn't exist yet
+    [ -f notebooks/01_data_cleaning.ipynb ] || \
+      jupytext --to ipynb notebooks/01_data_cleaning.py --output notebooks/01_data_cleaning.ipynb
     jupyter-lab notebooks/01_data_cleaning.ipynb
   '';
 
