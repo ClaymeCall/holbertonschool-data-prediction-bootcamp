@@ -89,6 +89,15 @@ for nom, df in [("Répertoire des joueurs", df_players),
 
     print()
 
+print("Identifiants manquants :")
+print("player_id (df_players) :", df_players["player_id"].isna().sum())
+print("match_id (df_matches) :", df_matches["match_id"].isna().sum())
+print("player_id (df_matches) :", df_matches["player_id"].isna().sum())
+
+print()
+print("Observations par joueur dans df_matches :")
+print(df_matches["player_id"].value_counts().describe())
+
 # %% [markdown]
 # ### Observation initiale
 #
