@@ -282,12 +282,19 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # ## 4. Révéler la méta (Le GroupBy)
 
 # %%
-# TODO : meta_stats (win, damage, n_obs) par champion, trié par win décroissant
+meta_stats = df_pro.groupby("champion").agg(
+    win=("win", "mean"),
+    damage=("damage", "mean"),
+    n_obs=("match_id", "count"),
+).sort_values("win", ascending=False)
+
+display(meta_stats)
 
 # %% [markdown]
 # ### Interprétation des indicateurs
 #
-# TODO : sens d'un taux de victoire de 0.75 + importance de n_obs.
+# Un taux de victoire de 0.75 signifie que les joueurs ayant choisi cette classe ont gagné 3 fois sur 4. Rien ne permet de prouver que les classes sont seules responsables, car des joueurs plus forts pourraient être ceux qui les choisissent en majorité.
+# De plus, le nombre d'observations est important, car un taux de victoire très élevé sur très peu d'observations pourrait être de la chance. Ici, le nombre est comparable pour toutes les classes (entre 90 et 99 parties) ce qui écarte la piste d'observations insuffisantes et non représentatives. On a autant de données pour toutes les classes, et c'est bien l'Archer et l'Assassin qui gagnent beaucoup plus que toutes les autres sur des parties de niveau Pro.
 
 # %% [markdown]
 # ## 4.1 Tests
