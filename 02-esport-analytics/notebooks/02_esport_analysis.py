@@ -143,12 +143,36 @@ for nom, fichier in sources.items():
 # ## 2. La grande réunion (Merge)
 
 # %%
-# TODO : jointure interne df_matches / df_players -> df_full
+df_full = pd.merge(df_matches, df_players, on="player_id", how="inner", validate="many_to_one")
+
+print("Dimensions :", df_full.shape)
+display(df_full.head(10))
+
+print("Valeurs manquantes dans les champs ajoutés :")
+print(df_full[["pseudo", "team", "salary_usd"]].isna().sum())
+
+# Contrôles d'intégrité de la jointure
+assert df_players["player_id"].is_unique, "player_id dupliqué dans df_players"
+assert df_matches["match_id"].is_unique, "match_id dupliqué dans df_matches"
+assert df_matches["player_id"].isin(df_players["player_id"]).all(), "player_id absent de df_players"
+assert len(df_full) == len(df_matches), "Nombre d'observations modifié"
+assert df_full["match_id"].is_unique, "match_id dupliqué dans df_full"
+assert set(df_full["match_id"]) == set(df_matches["match_id"]), "Identifiants de performance modifiés"
+assert df_full[["pseudo", "team", "salary_usd"]].notna().all().all(), "Informations joueurs manquantes"
+assert df_full.shape[1] == 11, "11 colonnes attendues"
+print("[OK] Contrôles d'intégrité de la jointure passés")
 
 # %% [markdown]
 # ### Contrôle de la jointure
 #
-# TODO : cardinalité, justification des contrôles, pourquoi pas une concaténation.
+# La cardinalité est `df_matches` many-to-one `df_players` : chaque ligne de `df_matches` est une observation de performance individuelle liée à un seul joueur, alors qu'un joueur apparaît dans plusieurs observations. Cela permet de conserver le même nombre de lignes, car chaque observation concerne un seul joueur. L'option `validate="many_to_one"` vérifie que player_id est unique dans df_players.
+#
+# On contrôle l'unicité de match_id et la conservation des identifiants. On contrôle que le nombre de lignes est constant pour mettre en évidence une duplication ou une perte. On vérifie aussi que la jointure n'a pas généré de cases vides, ce qui indiquerait la présence d'observations dont le `player_id` n'est pas répertorié dans df_players.
+#
+# pd.concat empile les tableaux par position ou par index, mais pas par le contenu d'une colonne comme player_id. Les tableaux n'ont pas le même nombre de lignes ni de colonnes, donc aucun des empilements verticaux ou horizontaux ne produirait un résultat cohérent. La jointure quant à elle recopie bien les informations d'un joueur dans une ligne qui contient son player_id.
+#
+# Après la jointure, le salaire d'un même joueur est répété sur toutes ses observations de performance, donc ce ne sont pas des salaires indépendants.
+
 
 # %% [markdown]
 # ## 2.1 Tests
