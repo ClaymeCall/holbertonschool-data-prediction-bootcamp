@@ -340,12 +340,23 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # ## 5. Dataviz 1 : L'art du Bar Chart
 
 # %%
-# TODO : fig_popularity (nombre d'observations Pro par champion)
+fig_popularity, ax = plt.subplots(figsize=(8, 5))
+sns.countplot(
+    data=df_pro,
+    order=df_pro["champion"].value_counts().index,
+    x="champion",
+    ax=ax)
+
+ax.set_title("Popularité des classes sur le circuit Pro")
+ax.set_xlabel("Classe")
+ax.set_ylabel("Nombre d'observations Pro")
+
+plt.show()
 
 # %% [markdown]
 # ### Observation du graphique
 #
-# TODO : une phrase sur les différences de fréquence.
+# Les fréquences d'observations sont similaires pour toutes les classes. Le Tank est le moins observé, le Warrior est le plus représenté.
 
 # %% [markdown]
 # ## 5.1 Tests
