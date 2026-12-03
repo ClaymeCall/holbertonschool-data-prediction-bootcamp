@@ -74,10 +74,28 @@ df_matches = pd.read_csv("../data/esport_matches.csv")
 
 # TODO : 3 premières lignes, dimensions, colonnes, types, valeurs manquantes
 
+for nom, df in [("Répertoire des joueurs", df_players),
+                ("Historique des performances", df_matches)]:
+    print(f"{nom} :")
+    display(df.head(3))
+    print("Dimensions :", df.shape)
+    print("Colonnes :", df.columns.tolist())
+
+    print("Types :")
+    print(df.dtypes)
+
+    print("Valeurs manquantes par colonne :")
+    print(df.isna().sum())
+
+    print()
+
 # %% [markdown]
 # ### Observation initiale
 #
-# TODO : clé commune + ce que représente une ligne dans chaque fichier.
+# La clé commune entre les deux datasets est `player_id`.
+# La première table est une liste de joueurs, chaque ligne est un joueur ainsi que ses infos, `player_id` est donc la PK
+# La deuxième table est une historique des parties des joueurs. Une ligne représente donc une partie menée par un joueur ainsi que son score.
+# La PK de cette deuxième table est donc le cumul de l'id de partie, et de l'id du joueur.
 
 # %% [markdown]
 # ## 1.1 Tests
