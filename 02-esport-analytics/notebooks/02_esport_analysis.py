@@ -214,12 +214,32 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # ## 3. Le filtre d'élite
 
 # %%
-# TODO : df_pro = copie indépendante des lignes division == "Pro"
+pro_mask = df_full["division"] == "Pro"
+df_pro = df_full[pro_mask].copy()
+
+print("Observations conservées :", len(df_pro))
+display(df_pro.head())
+
+print("Présence d'observations Amateur :", (df_pro["division"] == "Amateur").any())
+
+# Contrôles d'intégrité du filtre
+assert df_pro["division"].eq("Pro").all(), "Division inattendue dans df_pro"
+assert len(df_pro) == pro_mask.sum(), "Nombre d'observations Pro incorrect"
+assert 0 < len(df_pro) < len(df_full), "Filtre sans effet ou df_pro vide"
+assert df_pro["match_id"].is_unique, "Performances Pro dupliquées"
+assert list(df_pro.columns) == list(df_full.columns), "Colonnes modifiées"
+assert len(df_full) == len(df_matches), "df_full a perdu des observations"
+assert df_full["division"].eq("Amateur").any(), "Les observations Amateur ont disparu de df_full"
+assert df_pro is not df_full and not df_pro.equals(df_full), "df_pro doit être une copie distincte"
+print("[OK] Contrôles du filtre passés")
 
 # %% [markdown]
 # ### Périmètre d'analyse
 #
-# TODO : pourquoi comparer des indicateurs sur un même périmètre.
+# Pour déceler des tendances dans de la donnée, il convient de restreindre l'analyse à des populations similaires. Pour être plus confiant dans nos trouvailles, il faut donc qu'elles concernent des matches d'un niveau comparable. En comparant uniquement les matches Pro entre eux, on évite d'ajouter du bruit lié aux trop grandes disparités de niveau.
+#
+# df_pro sera donc le périmètre de toutes les indicateurs et graphiques suivants pour qu'ils soient comparables entre eux.
+# df_full reste intact, donc les archives Amateur sont conservées, simplement exclues de la suite de l'analyse.
 
 # %% [markdown]
 # ## 3.1 Tests
