@@ -72,8 +72,6 @@ import seaborn as sns
 df_players = pd.read_csv("../data/esport_players.csv")
 df_matches = pd.read_csv("../data/esport_matches.csv")
 
-# TODO : 3 premières lignes, dimensions, colonnes, types, valeurs manquantes
-
 for nom, df in [("Répertoire des joueurs", df_players),
                 ("Historique des performances", df_matches)]:
     print(f"{nom} :")
@@ -101,10 +99,14 @@ print(df_matches["player_id"].value_counts().describe())
 # %% [markdown]
 # ### Observation initiale
 #
-# La clé commune entre les deux datasets est `player_id`.
-# La première table est une liste de joueurs, chaque ligne est un joueur ainsi que ses infos, `player_id` est donc la PK
-# La deuxième table est une historique des parties des joueurs. Une ligne représente donc une partie menée par un joueur ainsi que son score.
-# La PK de cette deuxième table est donc le cumul de l'id de partie, et de l'id du joueur.
+# La clé commune entre les deux fichiers est `player_id`.
+#
+# - `df_players` : une ligne = un joueur (pseudo, équipe, salaire). `player_id` y est la clé primaire (50 joueurs, identifiants uniques).
+# - `df_matches` : une ligne = une **observation de performance individuelle** (un joueur, avec ses kills, deaths, damage et son résultat), et non un match collectif complet. La clé primaire est `match_id` seul, unique sur les 800 lignes ; `player_id` y est une clé étrangère vers `df_players`.
+#
+# Les deux granularités diffèrent : un joueur n'apparaît qu'une fois dans le répertoire, mais plusieurs fois dans l'historique (de 9 à 26 observations selon le joueur).
+#
+# Aucun identifiant (`player_id`, `match_id`) n'est manquant, et aucune autre valeur manquante n'est détectée dans les deux fichiers.
 
 # %% [markdown]
 # ## 1.1 Tests
