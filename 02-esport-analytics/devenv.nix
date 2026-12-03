@@ -39,6 +39,8 @@
 
   # Register the .venv kernel so Jupyter / VS Code can select it
   enterShell = ''
+    # the subject's test expects .venv; devenv keeps the venv in .devenv/state/venv
+    ln -sfn .devenv/state/venv .venv
     python -m ipykernel install --user --name esport-analytics \
       --display-name "Python (.venv esport-analytics)" >/dev/null 2>&1 || true
     echo "E-Sport Analytics env ready: $(python --version)"
