@@ -413,13 +413,35 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # %% [markdown]
 # ## 6. Dataviz 2 : Le taux de victoire en un coup d'œil
 
+
 # %%
-# TODO : fig_winrate (taux de victoire en %, annoté avec n = ...)
+from matplotlib.ticker import PercentFormatter
+
+# meta_stats est déjà trié par taux de victoire décroissant (tâche 4) ;
+# les valeurs de meta_stats["win"] restent des proportions (0 à 1).
+fig_winrate, ax = plt.subplots(figsize=(8, 5))
+sns.barplot(data=meta_stats.reset_index(), x="champion", y="win", color="#0173b2", ax=ax)
+
+# Effectif de chaque barre, issu de meta_stats (même ordre que les barres)
+ax.bar_label(ax.containers[0], labels=[f"n = {n}" for n in meta_stats["n_obs"]], padding=3)
+
+ax.set_ylim(0, 1.1)
+ax.yaxis.set_major_formatter(PercentFormatter(1.0, decimals=0))
+ax.set_title("Taux de victoire par classe sur le circuit Pro")
+ax.set_xlabel("Classe")
+ax.set_ylabel("Taux de victoire (%)")
+
+plt.show()
+
+# Le backend inline remplace le canvas de la figure après l'affichage ; on rétablit un
+# canvas Agg pour que le test 6.1 puisse calculer la position des annotations.
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+FigureCanvasAgg(fig_winrate)
 
 # %% [markdown]
 # ### Interprétation des résultats
 #
-# TODO : deux phrases — meilleure classe + importance de son effectif.
+# L'Archer présente le taux de victoire observé le plus élevé (85,4 %), sur 96 observations Pro. Cet effectif, comparable à celui des autres classes (90 à 99), rend ce taux plus fiable qu'un pourcentage calculé sur quelques observations, sans pour autant démontrer que la classe en est la cause.
 
 # %% [markdown]
 # ## 6.1 Tests
