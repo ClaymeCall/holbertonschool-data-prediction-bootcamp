@@ -539,12 +539,30 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # ## 7. Dataviz 3 : Chercher la corrélation (Scatter Plot)
 
 # %%
-# TODO : fig_scatter (damage en x, salary_usd en y, hue="champion" + style)
+fig_scatter, ax = plt.subplots(figsize=(9, 5.5), layout="constrained")
+sns.scatterplot(
+    data=df_pro,
+    x="damage",
+    y="salary_usd",
+    hue="champion",
+    style="champion",
+    palette="colorblind",
+    s=45,
+    alpha=0.8,
+    ax=ax,
+)
+
+ax.set_title("Dégâts infligés et salaire des joueurs (observations Pro)")
+ax.set_xlabel("Dégâts infligés")
+ax.set_ylabel("Salaire (USD)")
+ax.legend(title="Classe", loc="center left", bbox_to_anchor=(1.02, 0.5))
+
+plt.show()
 
 # %% [markdown]
 # ### Analyse du nuage de points
 #
-# TODO : relation observée sans causalité + limite des salaires répétés d'un même joueur.
+# Sur les 573 observations Pro, les dégâts et le salaire ne montrent aucune relation visible (corrélation de Pearson d'environ -0,04) : à dégâts égaux, les salaires couvrent toute l'échelle. Le nuage se sépare surtout par classe, l'Archer et l'Assassin se concentrant sur des dégâts élevés (environ 27 000 en moyenne) et les autres sur des dégâts plus faibles, avec des salaires comparables. Cette absence d'association ne dit rien sur une cause, et elle doit être lue avec prudence : les 573 points ne viennent que de 50 joueurs, dont le salaire est répété sur chacune de leurs observations (d'où les lignes horizontales du nuage). Ce ne sont donc pas 573 salaires indépendants.
 
 # %% [markdown]
 # ## 7.1 Tests
