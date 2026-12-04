@@ -614,9 +614,17 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # %% [markdown]
 # ## Rapport exécutif
 #
-# TODO : 5 à 10 lignes — classe qui gagne le plus souvent, classe qui inflige le plus de
-# dégâts en moyenne, relation dégâts/salaire, ≥ 2 résultats chiffrés dont 1 effectif,
-# distinction fréquence vs taux de victoire, 1 limite méthodologique, 1 recommandation.
+# L'Archer gagne le plus souvent : 85,4 % de victoires sur 96 observations Pro, devant l'Assassin (77,3 % sur 97), alors que les quatre autres classes restent entre 21 % et 30 %.
+#
+# Le Warrior est la classe la plus fréquente (99 observations), mais son taux de victoire n'est que de 24,2 % : être très joué ne signifie pas gagner plus souvent.
+#
+# L'Archer inflige aussi le plus de dégâts en moyenne (environ 27 600), suivi de près par l'Assassin (environ 26 600), contre 10 000 à 13 600 pour les autres classes.
+#
+# Le nuage de points ne montre aucune relation visible entre les dégâts et le salaire (corrélation d'environ -0,04).
+#
+# Limite : les 573 observations Pro ne proviennent que de 50 joueurs dont le salaire est répété, et nous ignorons le niveau individuel : ces résultats décrivent des associations, pas des causes.
+#
+# Recommandation : étudier les stratégies de l'Archer et de l'Assassin lors des prochains entraînements avant de modifier la composition de l'équipe, et ne pas utiliser le salaire comme indicateur de performance.
 
 # %% [markdown]
 # ## 8.1 Grille de vérification (humaine)
