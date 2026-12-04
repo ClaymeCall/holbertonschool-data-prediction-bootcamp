@@ -629,9 +629,9 @@ except (AssertionError, KeyError, ValueError, TypeError) as erreur:
 # %% [markdown]
 # ## 8.1 Grille de vérification (humaine)
 #
-# - [ ] Le titre `## Rapport exécutif` et les 5 à 10 lignes de synthèse sont présents.
-# - [ ] Les trois questions métier sont traitées et les chiffres correspondent aux résultats du notebook.
-# - [ ] Au moins un effectif est cité et la popularité est distinguée du taux de victoire.
-# - [ ] Le rapport s'appuie sur les graphiques et comporte une limite méthodologique pertinente.
-# - [ ] La recommandation est liée aux observations, sans conclusion non démontrée.
-# - [ ] Après **Restart & Run All**, toutes les cellules de code s'exécutent sans erreur.
+# - [X] Le titre `## Rapport exécutif` et les 5 à 10 lignes de synthèse sont présents.
+# - [X] Les trois questions métier sont traitées et les chiffres correspondent aux résultats du notebook.
+# - [X] Au moins un effectif est cité et la popularité est distinguée du taux de victoire.
+# - [X] Le rapport s'appuie sur les graphiques et comporte une limite méthodologique pertinente.
+# - [X] La recommandation est liée aux observations, sans conclusion non démontrée.
+# - [X] Après **Restart & Run All**, toutes les cellules de code s'exécutent sans erreur.
