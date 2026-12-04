@@ -138,16 +138,27 @@ except (AssertionError, OSError, ValueError, TypeError, KeyError) as erreur:
 # ## 2. Le langage des machines - Valeurs manquantes et One-Hot Encoding
 
 # %%
-# TODO : nombre de valeurs manquantes de weapon dans X
-# TODO : remplacer ces valeurs par "Unknown" dans X (ne pas modifier df ni y)
-# TODO : One-Hot Encoding de weapon (préfixe weapon_), X conservé sous ce nom
-# TODO : colonnes, 5 premières lignes, valeurs manquantes restantes
+# Valeurs manquantes de weapon avant traitement
+print("Valeurs manquantes dans weapon avant traitement :", X["weapon"].isna().sum())
+
+# Les valeurs manquantes deviennent une catégorie à part entière (X uniquement)
+X["weapon"] = X["weapon"].fillna("Unknown")
+
+# One-Hot Encoding de weapon : une colonne weapon_... par catégorie
+X = pd.get_dummies(X, columns=["weapon"], prefix="weapon")
+
+print("\nColonnes de X :")
+print(list(X.columns))
+print("\nAperçu de X :")
+display(X.head(5))
+print("\nValeurs manquantes après traitement :")
+print(X.isna().sum())
 
 # %% [markdown]
 # ### Traitement des données
 #
-# TODO : pourquoi Unknown doit rester identifiable ; pourquoi une arme inconnue
-# n'est pas nécessairement une absence d'arme.
+# - **Pourquoi `Unknown` doit rester identifiable :** les 141 armes manquantes (14,1 % des observations) forment une catégorie à part, `weapon_Unknown`. Les supprimer ferait disparaître des personnes des archives, et les rattacher à une arme existante inventerait une information qui n'est pas dans les données. En gardant une colonne dédiée, le modèle peut apprendre ce que signifie « arme non renseignée », et nous pouvons ensuite repérer ces cas.
+# - **Pourquoi une arme inconnue n'est pas nécessairement une absence d'arme :** une valeur manquante signifie seulement que l'information n'a pas été renseignée. La personne pouvait très bien être armée sans que cela figure dans la fiche. `Unknown` veut donc dire « arme non renseignée », et non « sans arme »
 
 # %% [markdown]
 # ## 2.1 Tests
