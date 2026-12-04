@@ -76,18 +76,26 @@ import pandas as pd
 
 df = pd.read_csv("../data/zombie_survival.csv")
 
-# TODO : 5 premières lignes, dimensions, types, valeurs manquantes
-# TODO : distribution de survived
-# TODO : y (Series) et X (DataFrame sans la cible), aperçus et colonnes de X
+display(df.head(5))
+print("Dimensions :", df.shape, sep="")
+print("\nTypes :\n", df.dtypes, sep="")
+print("\nValeurs manquantes :\n", df.isna().sum(), sep="")
+print("\nDistribution de survived :\n", df["survived"].value_counts(), sep="")
+
+y = df["survived"]
+X = df.drop(columns="survived")
+print("\nColonnes de X :", list(X.columns))
+print("\nAperçu de X :"); display(X.head(5))
+print("\nAperçu de y :"); display(y.head(5))
 
 # %% [markdown]
-# TODO : expliquer en deux phrases la signification des étiquettes 0 et 1.
+# Les étiquettes de `survived` sont des codes binaires : `0` signifie que la personne est morte, `1` qu'elle a survécu. Dans les archives, on compte 709 morts et 291 survivants sur 1000 observations ; `survived` est la réponse historique que le modèle devra prédire.
 
 # %% [markdown]
 # ### Audit initial
 #
-# TODO : une observation sur la répartition des classes, une sur la qualité des données.
-# Ne pas nettoyer les valeurs manquantes à cette étape.
+# - **Répartition des classes :** les classes sont déséquilibrées, avec 709 morts (70,9 % en classe 0) contre 291 survivants (29,1 % en classe 1). Un modèle qui prédirait toujours « mort » atteindrait déjà environ 71 % d'accuracy, ce qui sera à garder en tête pour juger les futurs modèles.
+# - **Qualité des données :** les colonnes `age`, `speed_kmh`, `rations` et `survived` sont complètes, mais `weapon` compte 141 valeurs manquantes sur 1000 (14,1 %). Ces valeurs ne sont pas nettoyées à cette étape ; leur traitement fait l'objet de la tâche suivante.
 
 # %% [markdown]
 # ## 1.1 Tests
