@@ -614,10 +614,16 @@ except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError) a
 # %% [markdown]
 # ## Rapport du Bunker
 #
-# TODO : 8 à 12 lignes — composition des classes de survived, accuracy de la baseline et
-# des deux modèles, modèle retenu et justification, rappel des survivants et faux positifs,
-# au moins une limite (données fictives), conclusion en une phrase sur la décision
-# automatique dans la vraie vie.
+# Les archives fictives recensent 1 000 profils, dont 709 non-survivants (70,9 %) et 291 survivants (29,1 %).
+# La baseline, qui prédit toujours « mort », atteint 71 % d'accuracy sur le jeu test de 200 profils.
+# La régression logistique atteint 74 % d'accuracy, contre 66 % pour l'arbre de décision, qui fait donc moins bien que la baseline.
+# Nous retenons la régression logistique, qui obtient la meilleure accuracy sur le jeu test.
+# Son rappel de 48,3 % signifie qu'elle retrouve 28 des 58 survivants du test : 30 survivants sont donc prédits morts (faux négatifs).
+# Elle produit aussi 22 faux positifs : ces profils sont prédits survivants alors qu'ils sont morts.
+# Son avantage de 3 points sur la baseline ne repose que sur environ 6 profils, et une bonne accuracy globale cache une détection des survivants insuffisante.
+# Le jeu test ne compte que 200 profils (58 survivants), avec un seul découpage et quatre variables : les résultats pourraient changer avec un autre tirage.
+# Surtout, les archives sont fictives : ces scores ne garantissent aucune survie réelle.
+# Nous n'utiliserions pas cette IA pour décider automatiquement du sort d'une personne, car elle rate plus de la moitié des survivants et ses données sont fictives.
 
 # %% [markdown]
 # ## 8.1 Grille de vérification (humaine)
