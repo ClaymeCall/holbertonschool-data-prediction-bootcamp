@@ -344,14 +344,19 @@ except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError) a
 # %%
 from sklearn.tree import DecisionTreeClassifier
 
-# TODO : tree_model = DecisionTreeClassifier(random_state=42, max_depth=None)
-# TODO : tree_model.fit(X_train, y_train) uniquement
-# TODO : confirmation de l'entraînement
+tree_model = DecisionTreeClassifier(random_state=42, max_depth=None)
+tree_model.fit(X_train, y_train)
+
+print("Entraînement de l'arbre de décision terminé.")
+print("Nombre de variables reconnues :", tree_model.n_features_in_)
+print("Profondeur de l'arbre :", tree_model.get_depth())
+print("Nombre de feuilles :", tree_model.get_n_leaves())
+print("Les deux modèles sont disponibles pour l'évaluation :", log_model, tree_model)
 
 # %% [markdown]
 # ### Une comparaison équitable
 #
-# TODO : pourquoi les deux modèles doivent être évalués sur le même jeu test.
+# Pour que la comparaison ait un sens, les deux modèles doivent être évalués sur **le même jeu test**. Si chacun était évalué sur des observations différentes, un écart de score pourrait venir de la difficulté de ces observations (par exemple plus ou moins de survivants, plus ou moins de profils atypiques) et non de la qualité du modèle. Avec un jeu test commun, seule la méthode d'apprentissage change : la différence de score reflète vraiment celle des modèles. Le jeu test reste de plus scellé : aucun des deux modèles ne l'a vu pendant `.fit()`.
 
 # %% [markdown]
 # ## 5.1 Tests
