@@ -416,19 +416,34 @@ except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError, K
 # ## 6. Le Verdict - Baseline, Accuracy et Rappel
 
 # %%
+import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.metrics import accuracy_score, recall_score
 
-# TODO : baseline_model = DummyClassifier(strategy="most_frequent"), fit sur le train
-# TODO : pred_baseline, pred_log, pred_tree sur X_test uniquement
-# TODO : DataFrame scores (modele, accuracy, rappel_survivants) :
-#        Baseline, Logistique, Arbre
+baseline_model = DummyClassifier(strategy="most_frequent")
+baseline_model.fit(X_train, y_train)
+
+pred_baseline = baseline_model.predict(X_test)
+pred_log = log_model.predict(X_test)
+pred_tree = tree_model.predict(X_test)
+
+scores = pd.DataFrame({
+    "modele": ["Baseline", "Logistique", "Arbre"],
+    "accuracy": [accuracy_score(y_test, p) for p in (pred_baseline, pred_log, pred_tree)],
+    "rappel_survivants": [
+        recall_score(y_test, p, pos_label=1) for p in (pred_baseline, pred_log, pred_tree)
+    ],
+})
+
+print("Jeu test :", len(y_test), "observations dont", int(y_test.sum()), "survivants")
+print(scores.round(3).to_string(index=False))
 
 # %% [markdown]
 # ### Interprétation des scores
 #
-# TODO : quels modèles dépassent la baseline en accuracy ? lequel retrouve le plus de
-# survivants ? quelques points d'écart prouvent-ils la fiabilité ? (chiffres à l'appui)
+# - **Quels modèles dépassent la baseline en accuracy ?** La baseline, qui prédit toujours « mort », obtient 71 % d'accuracy (la proportion de morts du jeu test). Seule la régression logistique la dépasse, avec 74 %. L'arbre de décision fait moins bien, avec 66 %.
+# - **Lequel retrouve la plus grande proportion de survivants ?** La régression logistique, avec un rappel de 48,3 % (28 survivants retrouvés sur 58), devant l'arbre à 44,8 % (26 sur 58). La baseline n'en retrouve aucun (0 %), alors que son accuracy semble correcte : une accuracy élevée peut cacher un modèle qui ne repère jamais la classe minoritaire.
+# - **Quelques points d'écart prouvent-ils la fiabilité ?** Non. L'avantage de la régression logistique sur la baseline est de 3 points, soit environ 6 observations sur 200, et le rappel repose sur seulement 58 survivants. Un autre découpage train/test pourrait donner un classement différent. De plus, aucun modèle ne retrouve même la moitié des survivants, et les données sont fictives : ces scores ne garantissent rien sur de vraies personnes.
 
 # %% [markdown]
 # ## 6.1 Tests
