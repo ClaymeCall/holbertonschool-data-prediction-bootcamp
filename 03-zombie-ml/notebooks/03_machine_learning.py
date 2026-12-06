@@ -287,14 +287,22 @@ except (AssertionError, ValueError, TypeError, KeyError) as erreur:
 # %%
 from sklearn.linear_model import LogisticRegression
 
-# TODO : log_model = LogisticRegression(max_iter=...)
-# TODO : log_model.fit(X_train, y_train) uniquement
-# TODO : confirmation de l'entraînement (et nombre de variables reconnues)
+# Modèle : max_iter élevé pour laisser l'optimiseur converger
+log_model = LogisticRegression(max_iter=1000)
+
+# Apprentissage uniquement sur le jeu d'entraînement
+log_model.fit(X_train, y_train)
+
+print("Entraînement de la régression logistique terminé.")
+print("Nombre de variables reconnues :", log_model.n_features_in_)
+print("Classes apprises :", log_model.classes_.tolist())
+print("Itérations utilisées :", log_model.n_iter_[0])
 
 # %% [markdown]
 # ### Entraîner ou prédire ?
 #
-# TODO : différence entre .fit() et .predict() et données nécessaires à chacune.
+# - **`.fit(X_train, y_train)` (apprendre) :** le modèle ajuste ses paramètres (ici les coefficients et l'intercept) en cherchant le lien entre les variables explicatives et les réponses connues. Il a donc besoin des deux : les features `X_train` **et** les étiquettes `y_train`. Il ne doit jamais recevoir le jeu test.
+# - **`.predict(X)` (prédire) :** le modèle, déjà entraîné, applique ce qu'il a appris à de nouvelles observations et renvoie une étiquette (0 ou 1) pour chacune. Il n'a besoin que des features, au même format que celles de l'entraînement : les réponses réelles ne sont pas fournies, elles servent seulement ensuite à comparer.
 
 # %% [markdown]
 # ## 4.1 Tests
