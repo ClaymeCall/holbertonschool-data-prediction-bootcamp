@@ -520,17 +520,41 @@ except (AssertionError, NotFittedError, AttributeError, ValueError, TypeError, K
 # %%
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.metrics import confusion_matrix
+from sklearn.metrics import accuracy_score, confusion_matrix
 
-# TODO : best_model (meilleure accuracy entre log_model et tree_model) + best_predictions
-#        (sans réentraîner ; critère de départage si égalité)
-# TODO : cm = confusion_matrix(y_test, best_predictions, labels=[0, 1])
-# TODO : heatmap annotée : titre, axes « Réel » / « Prédit », étiquettes Mort (0) / Survivant (1)
+# Sélection : meilleure accuracy entre les deux IA (égalité : on garde la régression logistique)
+acc_log = accuracy_score(y_test, pred_log)
+acc_tree = accuracy_score(y_test, pred_tree)
+
+if acc_tree > acc_log:
+    best_name, best_model, best_predictions = "Arbre", tree_model, pred_tree
+else:
+    best_name, best_model, best_predictions = "Logistique", log_model, pred_log
+
+print("Modèle retenu :", best_name)
+print("Accuracy :", round(accuracy_score(y_test, best_predictions), 3))
+
+cm = confusion_matrix(y_test, best_predictions, labels=[0, 1])
+print("\nMatrice de confusion :")
+print(cm)
+
+etiquettes = ["Mort (0)", "Survivant (1)"]
+plt.figure(figsize=(5, 4))
+sns.heatmap(
+    cm, annot=True, fmt="d", cmap="Blues",
+    xticklabels=etiquettes, yticklabels=etiquettes,
+)
+plt.title(f"Matrice de confusion - {best_name}")
+plt.xlabel("Prédit")
+plt.ylabel("Réel")
+plt.show()
 
 # %% [markdown]
 # ### Analyse des erreurs
 #
-# TODO : nombre de faux positifs, leur signification dans le scénario, définition d'un faux négatif.
+# - **Faux positifs :** il y en a **22** (réel 0, prédit 1). Dans le scénario, ce sont 22 personnes qui sont mortes mais que le modèle a déclarées survivantes : il est trop optimiste à leur sujet, et le bunker aurait pu compter sur des survivants qui n'existent pas.
+# - **Faux négatifs :** un faux négatif est une personne réelle survivante (réel 1) que le modèle a prédite morte (prédit 0). Ici il y en a **30** : plus de la moitié des 58 survivants du jeu test sont ratés, ce qui correspond au rappel de 48,3 % vu à la tâche précédente.
+# - **Lecture d'ensemble :** les 120 vrais négatifs et les 28 vrais positifs sont les bonnes prédictions (148 sur 200, soit 74 % d'accuracy). Le modèle se trompe surtout en laissant passer des survivants.
 
 # %% [markdown]
 # ## 7.1 Tests
