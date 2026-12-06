@@ -213,15 +213,30 @@ except (AssertionError, OSError, ValueError, TypeError, KeyError) as erreur:
 # %%
 from sklearn.model_selection import train_test_split
 
-# TODO : train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
-# TODO : dimensions des quatre objets, observations communes train/test
-# TODO : proportion de la classe 1 dans y_train et y_test
+# Séparation 80 % entraînement / 20 % test, stratifiée sur la cible
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Dimensions des quatre objets
+print("Dimensions de X_train :", X_train.shape)
+print("Dimensions de X_test  :", X_test.shape)
+print("Dimensions de y_train :", y_train.shape)
+print("Dimensions de y_test  :", y_test.shape)
+
+# Proportion de la classe 1
+print(f"\nProportion de la classe 1 dans y_train : {y_train.mean() * 100:.2f} %")
+print(f"Proportion de la classe 1 dans y_test  : {y_test.mean() * 100:.2f} %")
+
+# Observations communes entre train et test (index d'origine conservés)
+communes = set(X_train.index) & set(X_test.index)
+print("\nObservations communes entre train et test :", len(communes))
 
 # %% [markdown]
 # ### Séparation des données
 #
-# TODO : pourquoi le modèle ne doit pas recevoir le jeu test pendant .fit() ;
-# à quoi sert la stratification.
+# - **Pourquoi le jeu test ne doit pas être donné à `.fit()` :** le jeu test sert à mesurer la capacité du modèle à généraliser à des observations qu'il n'a jamais vues. Si le modèle les reçoit pendant l'entraînement, il peut les mémoriser : c'est une fuite de données. Le score obtenu serait alors trop optimiste et ne dirait plus rien de sa performance réelle.
+# - **À quoi sert la stratification :** avec `stratify=y`, les jeux d'entraînement et de test conservent la même proportion de survivants (environ 29 %) que le jeu complet. Sans elle, le hasard pourrait mettre trop peu de survivants dans l'un des lots, ce qui fausserait l'apprentissage ou l'évaluation, surtout pour une classe minoritaire.
 
 # %% [markdown]
 # ## 3.1 Tests
