@@ -115,6 +115,24 @@ docker compose up --build -d                  # full stack (task 7)
 | `develop` | Integration of finished features |
 | `feature/*` | One branch per piece of work, merged into `develop` through a Pull Request |
 
+Flow:
+
+```text
+feature/* ──PR──▶ develop ──PR──▶ preprod ──PR──▶ main
+ (work)        (integration)    (staging)     (production)
+```
+
+Rules:
+
+1. Never commit directly on `main`, `preprod` or `develop`. Branch from `develop`: `git switch develop && git pull && git switch -c feature/<short-topic>`.
+2. Make small commits with explicit messages, then push the feature branch and open a Pull Request **into `develop`**.
+3. CI (tests and frontend build, task 7) must pass before merging. Merge, then delete the feature branch.
+4. When `develop` is stable, open a PR `develop` → `preprod` to run the acceptance checks in staging conditions.
+5. When `preprod` is validated, open a PR `preprod` → `main` to release to production.
+6. The three durable branches all exist on `origin`; only `feature/*` branches are short-lived.
+
+The first Pull Request of the project (`feature/document-git-workflow` → `develop`) is this documentation.
+
 ## What it teaches
 
 - Inspecting, cleaning, consolidating several sources and loading them into MongoDB idempotently (unique index, no duplicates).
