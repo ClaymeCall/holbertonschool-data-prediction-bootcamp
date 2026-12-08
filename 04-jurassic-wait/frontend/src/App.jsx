@@ -1,5 +1,5 @@
 // Base URL of the API, configurable via VITE_API_URL (see .env.example).
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 const ATTRACTIONS = [
   { id: "t_rex_escape", name: "T-Rex Escape" },
