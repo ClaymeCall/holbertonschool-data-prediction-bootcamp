@@ -247,6 +247,12 @@ print(len(documents), "documents prêts ; exemple :", documents[0])
 # TODO 1 : créer l'index unique composé sur (attraction_id, date, hour).
 # Indice : collection.create_index([...], unique=True, name=...) ; l'opération est
 # elle-même idempotente si l'index existe déjà avec les mêmes paramètres.
+collection.create_index(
+    [("attraction_id", 1), ("date", 1), ("hour", 1)],
+    unique=True,
+    name="uniq_attraction_date_hour",
+)
+print(collection.index_information())
 
 
 # %% [markdown]
@@ -256,9 +262,27 @@ print(len(documents), "documents prêts ; exemple :", documents[0])
 # sans créer de doublon et sans vider d'autre collection.
 
 # %%
-# TODO 2 : écrire les documents de façon idempotente.
-# Indice : `bulk_write` d'opérations `ReplaceOne(filtre sur la clé, document, upsert=True)`
-# (ou `UpdateOne` + `$set`) ; penser à `ordered=False` et à lire le `BulkWriteResult`.
+from pymongo import ReplaceOne
+
+
+def write_documents(docs: list):
+    """Upsert idempotent : chaque document remplace la ligne de même clé, ou l'insère."""
+    ops = [
+        ReplaceOne(
+            {"attraction_id": d["attraction_id"], "date": d["date"], "hour": d["hour"]},
+            d,
+            upsert=True,
+        )
+        for d in docs
+    ]
+    return collection.bulk_write(ops, ordered=False)
+
+
+result = write_documents(documents)
+print(
+    f"insérés : {result.upserted_count} | trouvés : {result.matched_count} "
+    f"| modifiés : {result.modified_count}"
+)
 
 
 # %% [markdown]
