@@ -1,1 +1,12 @@
 @import "tailwindcss";
+
+/* Explicit page colours: without them the page inherits the browser/window background
+   (transparent or dark themes made the black text unreadable). */
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #f9fafb;
+  color: #111827;
+}
