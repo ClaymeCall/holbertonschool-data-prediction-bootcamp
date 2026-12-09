@@ -106,6 +106,14 @@ cd frontend && npm ci && npm run dev          # frontend dev server
 docker compose up --build -d                  # full stack (task 7)
 ```
 
+### Prediction logs
+
+Each successful `POST /predict` writes one document to `jurassic_park.prediction_logs` (the four conditions, the three estimates, model name/version, `timestamp_utc` as a BSON UTC date). Nothing identifying the visitor is stored (no IP, headers or user id), and invalid requests (422) are not logged. The connection comes from `MONGO_URI`.
+
+If the log write fails (MongoDB down), the API answers **HTTP 503** with a generic message and never reports success; the technical error stays in the server log, not in the response.
+
+What the logs allow: traceability (which model version produced which estimate, for which conditions, when). What they cannot measure: real accuracy. They hold model *estimates*, not the waits actually observed afterwards, so no production MAE can be computed from them alone.
+
 ### Git workflow
 
 | Branch | Role |

@@ -1,13 +1,38 @@
 import math
+from datetime import datetime, timedelta, timezone
 
 import joblib
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from pymongo.errors import ServerSelectionTimeoutError
 
+import backend.main as main
 from backend.main import ATTRACTIONS, MODEL_PATH, app
 
 VALID = {"day_of_week": "Saturday", "hour": 14, "weather": "Sunny", "is_school_holiday": 1}
+
+
+class FakeLogs:
+    """In-memory stand-in for prediction_logs: tests never touch the real collection."""
+
+    def __init__(self):
+        self.docs = []
+
+    def insert_one(self, doc):
+        self.docs.append(doc)
+
+
+class BrokenLogs:
+    def insert_one(self, doc):
+        raise ServerSelectionTimeoutError("mongodb://secret-host:27017 is down")
+
+
+@pytest.fixture(autouse=True)
+def fake_logs(monkeypatch):
+    logs = FakeLogs()
+    monkeypatch.setattr(main, "logs_collection", logs)
+    return logs
 
 
 @pytest.fixture(scope="module")
@@ -63,3 +88,33 @@ def test_predict_valid_request(client, artifact):
 )
 def test_predict_rejects_invalid_input(client, payload):
     assert client.post("/predict", json=payload).status_code == 422
+
+
+FORBIDDEN_KEYS = {"ip", "client_ip", "email", "name", "user_id", "geolocation", "authorization", "cookie", "headers"}
+
+
+def test_valid_prediction_is_logged_once(client, fake_logs):
+    body = client.post("/predict", json=VALID).json()
+    assert len(fake_logs.docs) == 1
+    doc = fake_logs.docs[0]
+    assert set(doc) == {"input", "predictions", "model_name", "model_version", "timestamp_utc"}
+    assert doc["input"] == VALID
+    assert doc["predictions"] == body["predictions"]
+    assert doc["model_name"] == body["model_name"] and doc["model_version"] == body["model_version"]
+    ts = doc["timestamp_utc"]
+    assert isinstance(ts, datetime) and ts.utcoffset() == timedelta(0)
+    assert abs(datetime.now(timezone.utc) - ts) < timedelta(minutes=5)
+    assert not FORBIDDEN_KEYS & set(doc)
+
+
+def test_invalid_request_is_not_logged(client, fake_logs):
+    assert client.post("/predict", json={**VALID, "hour": 99}).status_code == 422
+    assert fake_logs.docs == []
+
+
+def test_mongo_outage_returns_503_without_leaking(client, monkeypatch):
+    monkeypatch.setattr(main, "logs_collection", BrokenLogs())
+    r = client.post("/predict", json=VALID)
+    assert r.status_code == 503
+    assert "predictions" not in r.json()
+    assert "secret-host" not in r.text
