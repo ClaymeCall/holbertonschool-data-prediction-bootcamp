@@ -9,6 +9,29 @@
 #       format_version: '1.3'
 # ---
 
+# # Jurassic Wait - pipeline
+# ## 0. Environment check
+
+# %%
+import os
+import platform
+
+import joblib
+import matplotlib
+import pandas as pd
+import pymongo
+import seaborn as sns
+import sklearn
+
+print("Python      :", platform.python_version())
+print("pandas      :", pd.__version__)
+print("scikit-learn:", sklearn.__version__)
+print("pymongo     :", pymongo.__version__)
+print("joblib      :", joblib.__version__)
+print("matplotlib  :", matplotlib.__version__)
+print("seaborn     :", sns.__version__)
+
+
 # %% [markdown]
 # ## 1. Les archives chaotiques - ETL et ingestion MongoDB
 #
@@ -185,6 +208,7 @@ consolidated.head()
 # Conversion en documents BSON : `date` en `datetime` (PyMongo l'enregistre en UTC ; ici minuit),
 # entiers Python natifs (`int`) pour `hour`, `is_school_holiday` et `wait_time_minutes`.
 # Seule la collection `historical_waits` est touchée. URI lue dans `MONGO_URI`.
+
 
 # %%
 from pymongo import MongoClient
