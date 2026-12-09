@@ -319,3 +319,96 @@ dup_keys = list(collection.aggregate([
 print("Documents après réimport   :", count_after_reimport)
 print("Doublons de clé détectés   :", len(dup_keys))
 assert count_after_reimport == count_after_import and not dup_keys
+
+# %% [markdown]
+# ## 2. Les indices du passé - Feature Engineering et séparation chronologique
+#
+# La durée observée n'est connue qu'*après* le passage des visiteurs : elle est la cible, jamais une
+# entrée. Un mélange aléatoire des dates ferait apprendre le modèle sur des périodes qu'il devrait
+# encore découvrir : on sépare donc le passé (entraînement) de l'évaluation (validation, test).
+
+# %% [markdown]
+# ### 2.1 Lecture de `historical_waits` et tri chronologique
+
+# %%
+historical_df = (
+    pd.DataFrame(list(collection.find({}, {"_id": 0})))
+    .sort_values(["date", "hour", "attraction_id"])
+    .reset_index(drop=True)
+)
+print(historical_df.shape, historical_df["date"].min().date(), "->", historical_df["date"].max().date())
+historical_df.head()
+
+# %% [markdown]
+# ### 2.2 Cible `y` et variables explicatives `X`
+#
+# `X` : exactement les cinq variables brutes (l'encodage viendra dans le pipeline scikit-learn).
+# La date ordonne l'historique mais n'est pas une entrée ; `_id` et la cible sont exclus de `X`.
+
+# %%
+FEATURES = ["attraction_id", "day_of_week", "hour", "weather", "is_school_holiday"]
+X = historical_df[FEATURES]
+y = historical_df["wait_time_minutes"]
+print("Colonnes de X :", ", ".join(X.columns))
+print("Cible         :", y.name)
+
+# %% [markdown]
+# ### 2.3 Séparation chronologique par jours (~70 % / 15 % / 15 %)
+#
+# On découpe la liste triée des jours distincts : un jour entier appartient à un seul ensemble,
+# et les trois attractions partagent les mêmes périodes. Passé -> entraînement, puis validation,
+# puis test.
+
+# %%
+days = sorted(historical_df["date"].unique())
+n_days = len(days)
+i_train, i_val = round(n_days * 0.70), round(n_days * 0.85)
+train_days, val_days, test_days = days[:i_train], days[i_train:i_val], days[i_val:]
+
+# %% [markdown]
+# ### 2.4 Les six ensembles (indices conservés)
+#
+# Sélection par masque sur la date : les indices restent ceux de `historical_df`
+# (traçabilité), `X` et `y` restent alignés, les variables restent brutes.
+
+# %%
+m_train = historical_df["date"].isin(train_days)
+m_val = historical_df["date"].isin(val_days)
+m_test = historical_df["date"].isin(test_days)
+
+X_train, y_train = X[m_train], y[m_train]
+X_val, y_val = X[m_val], y[m_val]
+X_test, y_test = X[m_test], y[m_test]
+
+# %% [markdown]
+# ### 2.5 Rapport de séparation
+
+# %%
+splits = {
+    "Entraînement": (train_days, X_train),
+    "Validation": (val_days, X_val),
+    "Test": (test_days, X_test),
+}
+split_report = pd.DataFrame(
+    {
+        name: {
+            "Début": d[0].date(),
+            "Fin": d[-1].date(),
+            "Jours": len(d),
+            "Observations": len(Xs),
+            "Attractions": Xs["attraction_id"].nunique(),
+        }
+        for name, (d, Xs) in splits.items()
+    }
+).T
+print(split_report)
+print("\nChevauchement des dates :", "aucun" if not (
+    set(train_days) & set(val_days) or set(val_days) & set(test_days) or set(train_days) & set(test_days)
+) else "OUI")
+print("Observations couvertes  :", len(X_train) + len(X_val) + len(X_test), "/", len(historical_df))
+
+# %% [markdown]
+# **Pourquoi séparer validation et test de l'entraînement ?** Le modèle ne doit jamais être évalué sur
+# des données qui ont servi à l'ajuster (encodage ou apprentissage) : le score serait trop optimiste.
+# La validation sert à comparer et choisir un modèle ; le test, touché une seule fois sur le modèle
+# retenu, donne une estimation honnête de sa performance sur des jours encore inconnus.
