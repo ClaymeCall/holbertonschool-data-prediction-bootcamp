@@ -319,3 +319,227 @@ dup_keys = list(collection.aggregate([
 print("Documents après réimport   :", count_after_reimport)
 print("Doublons de clé détectés   :", len(dup_keys))
 assert count_after_reimport == count_after_import and not dup_keys
+
+# %% [markdown]
+# ## 2. Les indices du passé - Feature Engineering et séparation chronologique
+#
+# La durée observée n'est connue qu'*après* le passage des visiteurs : elle est la cible, jamais une
+# entrée. Un mélange aléatoire des dates ferait apprendre le modèle sur des périodes qu'il devrait
+# encore découvrir : on sépare donc le passé (entraînement) de l'évaluation (validation, test).
+
+# %% [markdown]
+# ### 2.1 Lecture de `historical_waits` et tri chronologique
+
+# %%
+historical_df = (
+    pd.DataFrame(list(collection.find({}, {"_id": 0})))
+    .sort_values(["date", "hour", "attraction_id"])
+    .reset_index(drop=True)
+)
+print(historical_df.shape, historical_df["date"].min().date(), "->", historical_df["date"].max().date())
+historical_df.head()
+
+# %% [markdown]
+# ### 2.2 Cible `y` et variables explicatives `X`
+#
+# `X` : exactement les cinq variables brutes (l'encodage viendra dans le pipeline scikit-learn).
+# La date ordonne l'historique mais n'est pas une entrée ; `_id` et la cible sont exclus de `X`.
+
+# %%
+FEATURES = ["attraction_id", "day_of_week", "hour", "weather", "is_school_holiday"]
+X = historical_df[FEATURES]
+y = historical_df["wait_time_minutes"]
+print("Colonnes de X :", ", ".join(X.columns))
+print("Cible         :", y.name)
+
+# %% [markdown]
+# ### 2.3 Séparation chronologique par jours (~70 % / 15 % / 15 %)
+#
+# On découpe la liste triée des jours distincts : un jour entier appartient à un seul ensemble,
+# et les trois attractions partagent les mêmes périodes. Passé -> entraînement, puis validation,
+# puis test.
+
+# %%
+days = sorted(historical_df["date"].unique())
+n_days = len(days)
+i_train, i_val = round(n_days * 0.70), round(n_days * 0.85)
+train_days, val_days, test_days = days[:i_train], days[i_train:i_val], days[i_val:]
+
+# %% [markdown]
+# ### 2.4 Les six ensembles (indices conservés)
+#
+# Sélection par masque sur la date : les indices restent ceux de `historical_df`
+# (traçabilité), `X` et `y` restent alignés, les variables restent brutes.
+
+# %%
+m_train = historical_df["date"].isin(train_days)
+m_val = historical_df["date"].isin(val_days)
+m_test = historical_df["date"].isin(test_days)
+
+X_train, y_train = X[m_train], y[m_train]
+X_val, y_val = X[m_val], y[m_val]
+X_test, y_test = X[m_test], y[m_test]
+
+# %% [markdown]
+# ### 2.5 Rapport de séparation
+
+# %%
+splits = {
+    "Entraînement": (train_days, X_train),
+    "Validation": (val_days, X_val),
+    "Test": (test_days, X_test),
+}
+split_report = pd.DataFrame(
+    {
+        name: {
+            "Début": d[0].date(),
+            "Fin": d[-1].date(),
+            "Jours": len(d),
+            "Observations": len(Xs),
+            "Attractions": Xs["attraction_id"].nunique(),
+        }
+        for name, (d, Xs) in splits.items()
+    }
+).T
+print(split_report)
+print("\nChevauchement des dates :", "aucun" if not (
+    set(train_days) & set(val_days) or set(val_days) & set(test_days) or set(train_days) & set(test_days)
+) else "OUI")
+print("Observations couvertes  :", len(X_train) + len(X_val) + len(X_test), "/", len(historical_df))
+
+# %% [markdown]
+# **Pourquoi séparer validation et test de l'entraînement ?** Le modèle ne doit jamais être évalué sur
+# des données qui ont servi à l'ajuster (encodage ou apprentissage) : le score serait trop optimiste.
+# La validation sert à comparer et choisir un modèle ; le test, touché une seule fois sur le modèle
+# retenu, donne une estimation honnête de sa performance sur des jours encore inconnus.
+
+# %% [markdown]
+# ## 3. Le cerveau du parc - Régression, baseline et modèle prédictif
+#
+# Deux approches entraînées sur les mêmes observations d'entraînement : une baseline médiane
+# et une forêt aléatoire. Tout l'apprentissage (encodage compris) se fait sur `X_train`, `y_train`.
+
+# %% [markdown]
+# ### 3.1 Les deux pipelines
+
+# %%
+from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyRegressor
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
+
+CATEGORICAL = ["attraction_id", "day_of_week", "weather"]
+
+baseline_pipeline = Pipeline([("model", DummyRegressor(strategy="median"))])
+baseline_pipeline.fit(X_train, y_train)
+
+preprocessing = ColumnTransformer(
+    [("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL)],
+    remainder="passthrough",  # hour et is_school_holiday restent numériques
+)
+forest_pipeline = Pipeline(
+    [
+        ("prep", preprocessing),
+        ("model", RandomForestRegressor(n_estimators=100, max_depth=12, random_state=42)),
+    ]
+)
+forest_pipeline.fit(X_train, y_train)
+
+# %% [markdown]
+# ### 3.2 MAE sur la validation (minutes)
+
+# %%
+mae_baseline = mean_absolute_error(y_val, baseline_pipeline.predict(X_val))
+mae_forest = mean_absolute_error(y_val, forest_pipeline.predict(X_val))
+
+scores_validation = pd.DataFrame(
+    {"modele": ["Baseline", "Random Forest"], "mae_validation": [mae_baseline, mae_forest]}
+)
+
+
+def mae_by_attraction(pipeline, X_set, y_set, column):
+    pred = pd.Series(pipeline.predict(X_set), index=X_set.index)
+    return pd.Series(
+        {
+            att: mean_absolute_error(y_set[X_set["attraction_id"] == att], pred[X_set["attraction_id"] == att])
+            for att in ATTRACTIONS
+        },
+        name=column,
+    )
+
+
+scores_attractions = (
+    pd.concat(
+        [
+            mae_by_attraction(baseline_pipeline, X_val, y_val, "mae_baseline"),
+            mae_by_attraction(forest_pipeline, X_val, y_val, "mae_forest"),
+        ],
+        axis=1,
+    )
+    .rename_axis("attraction_id")
+    .reset_index()
+)
+print("MAE sur la validation (minutes)")
+print(scores_validation.round(2).to_string(index=False))
+print("\nMAE par attraction (minutes)")
+print(scores_attractions.round(2).to_string(index=False))
+
+# %% [markdown]
+# ### 3.3 Sélection sur la validation, évaluation unique sur le test
+#
+# Le modèle retenu est celui de plus faible MAE de validation (égalité -> baseline, le plus simple).
+# Le test n'évalue que ce modèle, sans réentraînement.
+
+# %%
+selected_name = "Random Forest" if mae_forest < mae_baseline else "Baseline"
+best_pipeline = forest_pipeline if selected_name == "Random Forest" else baseline_pipeline
+
+test_mae = mean_absolute_error(y_test, best_pipeline.predict(X_test))
+test_mae_par_attraction = (
+    mae_by_attraction(best_pipeline, X_test, y_test, "mae_test").rename_axis("attraction_id").reset_index()
+)
+print("Modèle retenu :", selected_name)
+print(f"MAE sur le test : {test_mae:.1f} minutes")
+print(test_mae_par_attraction.round(2).to_string(index=False))
+
+# %% [markdown]
+# ### 3.4 Export de l'artefact
+
+# %%
+import joblib
+
+MODEL_VERSION = "v1"
+ARTIFACT_PATH = Path("..") / "backend" / "assets" / "jurassic_model.joblib"
+ARTIFACT_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+artifact = {
+    "pipeline": best_pipeline,
+    "feature_columns": list(X_train.columns),
+    "model_name": selected_name,
+    "model_version": MODEL_VERSION,
+}
+joblib.dump(artifact, ARTIFACT_PATH)
+
+# Rechargement : mêmes prédictions, sans réentraînement.
+reloaded = joblib.load(ARTIFACT_PATH)  # ne charger que des fichiers de confiance
+assert (reloaded["pipeline"].predict(X_test) == best_pipeline.predict(X_test)).all()
+print("Artefact exporté :", ARTIFACT_PATH, "|", reloaded["model_name"], reloaded["model_version"])
+
+# %% [markdown]
+# ### Choix du modèle et limites
+#
+# **Comparaison.** Sur la validation, la forêt aléatoire obtient une MAE d'environ 8,3 minutes contre
+# environ 19,6 pour la baseline médiane ; elle fait mieux pour les trois attractions (T-Rex Escape reste
+# la plus difficile à prédire, Jurassic Safari la plus facile). Le modèle retenu est donc la forêt,
+# choisie **uniquement sur la validation** ; sur le test, évalué une seule fois sans réentraînement,
+# sa MAE est d'environ 7,7 minutes, du même ordre qu'en validation.
+#
+# **Ce que mesure la MAE.** L'erreur absolue moyenne, en minutes, entre l'attente prédite et l'attente
+# observée : « en moyenne, l'estimation s'écarte d'environ 8 minutes ». Elle ne dit rien d'une journée
+# précise et ne pénalise pas davantage les grosses erreurs.
+#
+# **Limites.** Les données sont fictives et la météo est saisie par l'utilisateur ; une bonne performance
+# sur l'historique ne prouve pas la fiabilité dans un vrai parc. Les prédictions sont des estimations, pas
+# des durées garanties.
