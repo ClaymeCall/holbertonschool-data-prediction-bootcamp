@@ -1,24 +1,33 @@
 """Jurassic Wait API.
 
-Minimal skeleton: model loading at startup, GET /health and MONGO_URI config.
-TODO(learner): Task 4 POST /predict with the Pydantic contract, Task 5 logging
-to MongoDB (prediction_logs) and the 503 behaviour.
+Model loaded at startup, GET /health, POST /predict (Pydantic contract), and one
+log document per successful prediction in jurassic_park.prediction_logs.
 """
+import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
-
 from typing import Literal
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+
+logger = logging.getLogger("jurassic.api")
 
 MODEL_PATH = Path(__file__).parent / "assets" / "jurassic_model.joblib"
 # Read from the environment (never hard-code credentials); same variable locally and in Docker.
 MONGO_URI = os.environ.get("MONGO_URI", "mongodb://127.0.0.1:27017")
+
+# One client for the whole process (connection pool, created lazily); a short selection
+# timeout makes a MongoDB outage fail fast instead of hanging the request.
+mongo_client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=2000)
+logs_collection = mongo_client["jurassic_park"]["prediction_logs"]
 
 ATTRACTIONS = ["t_rex_escape", "raptor_river", "jurassic_safari"]
 
@@ -65,7 +74,7 @@ def predict(req: PredictRequest):
     rows = [{"attraction_id": a, **req.model_dump()} for a in ATTRACTIONS]
     X = pd.DataFrame(rows)[artifact["feature_columns"]]
     preds = artifact["pipeline"].predict(X)
-    return {
+    response = {
         "predictions": [
             {"attraction_id": a, "predicted_wait_time": max(0.0, float(p))}
             for a, p in zip(ATTRACTIONS, preds)
@@ -73,3 +82,19 @@ def predict(req: PredictRequest):
         "model_name": artifact["model_name"],
         "model_version": artifact["model_version"],
     }
+    # Only successful predictions are logged (422 never reaches this point). The document
+    # holds the conditions and the estimates, nothing identifying the visitor.
+    doc = {
+        "input": req.model_dump(),
+        "predictions": response["predictions"],
+        "model_name": response["model_name"],
+        "model_version": response["model_version"],
+        "timestamp_utc": datetime.now(timezone.utc),  # stored as a BSON UTC date
+    }
+    try:
+        logs_collection.insert_one(doc)
+    except PyMongoError:
+        # Technical detail stays server-side; the client never sees the URI or the error text.
+        logger.exception("prediction log write failed")
+        raise HTTPException(status_code=503, detail="Logging service unavailable, please retry.")
+    return response
