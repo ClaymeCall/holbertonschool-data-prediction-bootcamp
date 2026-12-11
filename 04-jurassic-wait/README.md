@@ -156,17 +156,51 @@ docker compose exec mongo mongosh --quiet jurassic_park --eval 'db.prediction_lo
 
 | # | Scenario | How | Expected | Result |
 | :-- | :-- | :-- | :-- | :-- |
-| 1 | Launch | `docker compose up --build -d --wait`, then `docker compose ps` | frontend, backend, mongo all `healthy` | [ ] |
-| 2 | Three attractions | open <http://localhost:8080> | T-Rex Escape, Raptor River, Jurassic Safari shown, no estimate yet | [ ] |
-| 3 | Health via the public address | `curl -s localhost:8080/api/health` | `{"status":"ok","model_version":"v1"}` (same version as the artifact) | [ ] |
-| 4 | Valid profile | submit the form (browser devtools open on Network) | one `POST /api/predict` (200), three estimates in minutes matching the response, log count +1 | [ ] |
-| 5 | Invalid input | `curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/api/predict -H 'Content-Type: application/json' -d '{"day_of_week":"Saturday","hour":99,"weather":"Sunny","is_school_holiday":1}'` | `422`, log count unchanged | [ ] |
-| 6 | MongoDB outage | `docker compose stop mongo`, submit the form | `503`, clear error message in the UI, no estimate shown | [ ] |
-| 7 | Recovery | `docker compose start mongo`, wait until healthy, submit again | estimates shown, log count +1 | [ ] |
-| 8 | Persistence | `docker compose stop && docker compose start`, count the logs | same count as before (volume kept, no `-v`) | [ ] |
+| 1 | Launch | `docker compose up --build -d --wait`, then `docker compose ps` | frontend, backend, mongo all `healthy` | [x] |
+| 2 | Three attractions | open <http://localhost:8080> | T-Rex Escape, Raptor River, Jurassic Safari shown, no estimate yet | [x] |
+| 3 | Health via the public address | `curl -s localhost:8080/api/health` | `{"status":"ok","model_version":"v1"}` (same version as the artifact) | [x] |
+| 4 | Valid profile | submit the form (browser devtools open on Network) | one `POST /api/predict` (200), three estimates in minutes matching the response, log count +1 | [x] |
+| 5 | Invalid input | `curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/api/predict -H 'Content-Type: application/json' -d '{"day_of_week":"Saturday","hour":99,"weather":"Sunny","is_school_holiday":1}'` | `422`, log count unchanged | [x] |
+| 6 | MongoDB outage | `docker compose stop mongo`, submit the form | `503`, clear error message in the UI, no estimate shown | [x] |
+| 7 | Recovery | `docker compose start mongo`, wait until healthy, submit again | estimates shown, log count +1 | [x] |
+| 8 | Persistence | `docker compose stop && docker compose start`, count the logs | same count as before (volume kept, no `-v`) | [x] |
 | 9 | CI | open a test Pull Request to `develop` (then `preprod`, `main`) | `backend` (pytest) and `frontend` (build) jobs run and pass | [ ] |
 
-Record the date and any deviation next to the table once it has been run.
+Rows 1 to 8 were run on 2026-12-11 against the stack built from `develop` (all passed, no deviation). Row 9 is recorded below.
+
+#### Evidence
+
+**Row 1 - Launch.** The three services are up and `healthy`.
+
+![docker compose ps: frontend, backend and mongo healthy](docs/acceptance/row-01-launch.png)
+
+**Row 3 - Health through the public address.** `GET /api/health` through Nginx on port 8080.
+
+![curl localhost:8080/api/health returns status ok and model_version v1](docs/acceptance/row-03-health.png)
+
+**Row 4 - Valid profile.** One valid submission adds exactly one log document (27 -> 28).
+
+![prediction_logs count goes from 27 to 28 after a valid prediction](docs/acceptance/row-04-count-after-valid.png)
+
+**Row 5 - Invalid input.** `hour: 99` is rejected with 422 and nothing is logged (the count stays at 28 until the recovery prediction of row 7).
+
+![curl with hour 99 returns 422](docs/acceptance/row-05-invalid-422.png)
+
+**Row 6 - MongoDB outage.** With `docker compose stop mongo`, the submission fails with a 503 in the Network panel and a clear message in the UI; no estimate is displayed.
+
+![docker compose stop mongo](docs/acceptance/row-06-stop-mongo.png)
+
+![UI error state and the 503 request in the Network panel](docs/acceptance/row-06-outage-503.png)
+
+**Row 7 - Recovery.** After `docker compose start mongo`, a new submission succeeds (200, three estimates) and the count goes to 29.
+
+![docker compose start mongo, then the log count is 29](docs/acceptance/row-07-start-mongo-count.png)
+
+![UI with three estimates and the new 200 request after recovery](docs/acceptance/row-07-recovery.png)
+
+**Row 8 - Persistence.** After `docker compose stop` and `docker compose up -d --wait` (no `-v`), the three services are healthy again and the count is still 29.
+
+![stop, up --wait, count still 29](docs/acceptance/row-08-persistence.png)
 
 ### Prediction logs
 
