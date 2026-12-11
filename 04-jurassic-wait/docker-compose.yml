@@ -1,4 +1,38 @@
 services:
+  frontend:
+    build: ./frontend
+    container_name: jurassic-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  backend:
+    build: ./backend
+    container_name: jurassic-backend
+    restart: unless-stopped
+    # No published port: the browser reaches the API through the frontend (Nginx, /api).
+    environment:
+      # Compose network address, not the 127.0.0.1 value used for local runs.
+      MONGO_URI: mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   mongo:
     image: mongo:8.0
     container_name: jurassic-mongo
