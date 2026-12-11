@@ -1,12 +1,39 @@
 @import "tailwindcss";
 
-/* Explicit page colours: without them the page inherits the browser/window background
-   (transparent or dark themes made the black text unreadable). */
+@theme {
+  --color-bg: #f3efe4;
+  --color-surface: #fbf9f3;
+  --color-ink: #10261b;
+  --color-ink-2: #3b4f43;
+  --color-ink-3: #4a5b50;
+  --color-jungle: #0e2a1e;
+  --color-jungle-text: #bfd0c5;
+  --color-amber: #f2a81d;
+  --color-line: #e2dbc6;
+  --color-chip-border: #d5cdb6;
+  --color-track: #e4decd;
+  --color-bar-off: #bccbc0;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
 :root {
   color-scheme: light;
 }
 
 body {
-  background-color: #f9fafb;
-  color: #111827;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, .display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+button:focus-visible {
+  outline: 3px solid #1b5e3f;
+  outline-offset: 2px;
 }

@@ -1,148 +1,130 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import AttractionCard from "./components/AttractionCard";
+import Controls from "./components/Controls";
+import { Frond, HeroScene, LogoMark } from "./components/Illustrations";
+import { ATTRACTIONS, DAYS, HOURS, NEUTRAL, WEATHERS, fetchSeries } from "./wait";
 
-// Base URL of the API, configurable via VITE_API_URL (see .env.example).
-export const API_URL = import.meta.env.VITE_API_URL ?? "/api";
+export { API_URL } from "./wait";
 
-const ATTRACTIONS = [
-  { id: "t_rex_escape", name: "T-Rex Escape" },
-  { id: "raptor_river", name: "Raptor River" },
-  { id: "jurassic_safari", name: "Jurassic Safari" },
-];
-
-// French labels for the visitor, English values for the API contract.
-const DAYS = [
-  ["Monday", "Lundi"],
-  ["Tuesday", "Mardi"],
-  ["Wednesday", "Mercredi"],
-  ["Thursday", "Jeudi"],
-  ["Friday", "Vendredi"],
-  ["Saturday", "Samedi"],
-  ["Sunday", "Dimanche"],
-];
-const WEATHERS = [
-  ["Sunny", "Ensoleillé"],
-  ["Cloudy", "Nuageux"],
-  ["Rainy", "Pluvieux"],
-  ["Storm", "Orage"],
-];
-const HOURS = Array.from({ length: 12 }, (_, i) => i + 9); // 9..20
+const ERROR_MESSAGE = "Le service est momentanément indisponible. Réessayez.";
 
 export default function App() {
-  const [form, setForm] = useState({ day: "Saturday", hour: "14", weather: "Sunny", holiday: "0" });
-  // "initial" | "loading" | "success" | "error"; results stays null until a real response.
-  const [status, setStatus] = useState("initial");
-  const [results, setResults] = useState(null);
-  const [error, setError] = useState("");
+  const [form, setForm] = useState({ day: "Saturday", hour: 14, weather: "Sunny", holiday: false });
+  // "loading" | "success" | "error"; series stays null until a real response arrives.
+  const [status, setStatus] = useState("loading");
+  const [series, setSeries] = useState(null);
+  const [typical, setTypical] = useState(null);
 
-  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+  const setField = (field, value) => setForm((f) => ({ ...f, [field]: value }));
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (status === "loading") return; // no repeated submissions while a request is running
+  // Live update: the whole day is fetched for the chosen conditions. Changing only the hour
+  // just selects another point of the series, so it triggers no request.
+  useEffect(() => {
+    const ctrl = new AbortController();
     setStatus("loading");
-    setResults(null); // old estimates never pass for fresh ones
-    setError("");
-    try {
-      const res = await fetch(`${API_URL}/predict`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          day_of_week: form.day,
-          hour: Number(form.hour),
-          weather: form.weather,
-          is_school_holiday: Number(form.holiday),
-        }),
-      });
-      // fetch only rejects on network failure: HTTP 422/503 must be turned into errors.
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setResults(await res.json());
-      setStatus("success");
-    } catch {
-      setResults(null);
-      setError("Le service est momentanément indisponible. Réessayez.");
-      setStatus("error");
-    }
+    setSeries(null); // old estimates never pass for fresh ones
+    const timer = setTimeout(async () => {
+      try {
+        setSeries(await fetchSeries({ day: form.day, weather: form.weather, holiday: form.holiday }, ctrl.signal));
+        setStatus("success");
+      } catch {
+        if (ctrl.signal.aborted) return; // superseded by a newer change
+        setStatus("error");
+      }
+    }, 250); // debounce quick successive clicks
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [form.day, form.weather, form.holiday]);
+
+  // Typical-day baseline: neutral conditions, fetched once.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetchSeries({ day: NEUTRAL.day, weather: NEUTRAL.weather, holiday: NEUTRAL.holiday }, ctrl.signal)
+      .then(setTypical)
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
+
+  const idx = HOURS.indexOf(form.hour);
+  const dayLong = DAYS.find(([v]) => v === form.day)[2];
+  const weatherLabel = WEATHERS.find(([v]) => v === form.weather)[1];
+  const summary = `${dayLong} à ${form.hour} h · ${weatherLabel} · ${form.holiday ? "vacances scolaires" : "hors vacances scolaires"}`;
+
+  let least = null;
+  if (series) {
+    const best = ATTRACTIONS.map((a) => ({ name: a.name, min: series[a.id][idx] })).sort((x, y) => x.min - y.min)[0];
+    least = best;
   }
 
-  // Map minutes to attractions by attraction_id (the array order is not guaranteed).
-  const minutesById =
-    results &&
-    Object.fromEntries(results.predictions.map((p) => [p.attraction_id, p.predicted_wait_time]));
-
-  const field = "mt-1 w-full rounded border border-gray-300 p-2";
-
   return (
-    <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <h1 className="text-3xl font-bold">Jurassic Wait</h1>
-      <p className="mt-2 text-gray-600">
-        Estimez le temps d'attente de nos trois attractions selon le jour,
-        l'heure, la météo et les vacances scolaires.
-      </p>
+    <>
+      <header className="relative overflow-hidden bg-jungle text-jungle-text">
+        <Frond />
+        <div className="relative z-10 mx-auto max-w-[1200px] px-6 pb-16 pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <LogoMark />
+              <span className="display text-2xl tracking-[.04em] text-bg">Jurassic Wait</span>
+            </div>
+            <span className="rounded-full border border-[#2F5A45] px-4 py-1.5 text-sm">Estimations de 9 h à 20 h</span>
+          </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium">
-          Jour
-          <select className={field} value={form.day} onChange={update("day")}>
-            {DAYS.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm font-medium">
-          Heure
-          <select className={field} value={form.hour} onChange={update("hour")}>
-            {HOURS.map((h) => (
-              <option key={h} value={h}>{h} h</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm font-medium">
-          Météo
-          <select className={field} value={form.weather} onChange={update("weather")}>
-            {WEATHERS.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm font-medium">
-          Vacances scolaires
-          <select className={field} value={form.holiday} onChange={update("holiday")}>
-            <option value="0">Non</option>
-            <option value="1">Oui</option>
-          </select>
-        </label>
-        <button
-          type="submit"
-          disabled={status === "loading"}
-          className="rounded bg-emerald-700 px-4 py-2 font-semibold text-white disabled:opacity-50 sm:col-span-2"
-        >
-          {status === "loading" ? "Calcul des estimations…" : "Estimer les temps d'attente"}
-        </button>
-      </form>
-
-      {status === "error" && (
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-red-800">
-          {error}
-        </p>
-      )}
-
-      <section className="mt-8 grid gap-4 sm:grid-cols-3">
-        {ATTRACTIONS.map((a) => (
-          <article key={a.id} className="rounded-lg border p-4">
-            <h2 className="font-semibold">{a.name}</h2>
-            <p className="text-xs text-gray-500">{a.id}</p>
-            {status === "success" && minutesById?.[a.id] !== undefined && (
-              <p className="mt-3 text-2xl font-bold">
-                Environ {Math.round(minutesById[a.id])} min
+          <div className="mt-12 flex flex-wrap gap-12">
+            <div className="flex-[1_1_380px]">
+              <p className="text-sm font-semibold uppercase tracking-[.14em] text-amber">Tableau de bord du parc</p>
+              <h1 className="mt-3 text-[clamp(44px,6vw,80px)] leading-[.95] text-bg">Combien de temps faut-il attendre ?</h1>
+              <p className="mt-5 max-w-[460px] text-lg">
+                Choisissez le jour, l'heure, la météo et les vacances scolaires : les estimations des trois attractions se mettent à jour instantanément.
               </p>
-            )}
-          </article>
-        ))}
-      </section>
+              <HeroScene />
+            </div>
+            <div className="flex-[1_1_520px]">
+              <Controls form={form} setField={setField} />
+            </div>
+          </div>
+        </div>
+      </header>
 
-      <p className="mt-6 text-sm text-gray-500">
-        Estimations calculées à partir de données fictives. Les durées réelles peuvent varier.
-      </p>
-    </main>
+      <main className="mx-auto max-w-[1200px] px-6 py-12">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-5xl leading-none">Temps d'attente estimés</h2>
+            <p aria-live="polite" className="mt-2 text-ink-2">{summary}</p>
+          </div>
+          {least && (
+            <p className="rounded-full bg-[#DCEBE0] px-4 py-2 text-[15px]">
+              Le moins d'attente : <strong>{least.name}</strong>, {least.min} min
+            </p>
+          )}
+        </div>
+
+        {status === "error" && (
+          <p role="alert" className="mt-6 rounded-xl border border-[#F6CFCF] bg-[#FBEAEA] p-4 text-[#7F1414]">
+            {ERROR_MESSAGE}
+          </p>
+        )}
+
+        <div className="mt-6 flex flex-wrap gap-6" aria-busy={status === "loading"}>
+          {ATTRACTIONS.map((a) => (
+            <AttractionCard
+              key={a.id}
+              attraction={a}
+              series={series?.[a.id] ?? null}
+              typical={typical?.[a.id] ?? null}
+              hour={form.hour}
+            />
+          ))}
+        </div>
+      </main>
+
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-8 text-sm text-ink-2">
+        <p className="max-w-[760px]">
+          Estimations produites par un modèle entraîné sur des données fictives de temps d'attente du parc. Les durées réelles peuvent varier selon l'affluence du moment.
+        </p>
+        <span className="display text-lg tracking-[.04em] text-ink">Jurassic Wait</span>
+      </footer>
+    </>
   );
 }
