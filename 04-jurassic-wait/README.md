@@ -164,15 +164,19 @@ docker compose exec mongo mongosh --quiet jurassic_park --eval 'db.prediction_lo
 | 6 | MongoDB outage | `docker compose stop mongo`, submit the form | `503`, clear error message in the UI, no estimate shown | [x] |
 | 7 | Recovery | `docker compose start mongo`, wait until healthy, submit again | estimates shown, log count +1 | [x] |
 | 8 | Persistence | `docker compose stop && docker compose start`, count the logs | same count as before (volume kept, no `-v`) | [x] |
-| 9 | CI | open a test Pull Request to `develop` (then `preprod`, `main`) | `backend` (pytest) and `frontend` (build) jobs run and pass | [ ] |
+| 9 | CI | open a test Pull Request to `develop` (then `preprod`, `main`) | `backend` (pytest) and `frontend` (build) jobs run and pass | [x] |
 
-Rows 1 to 8 were run on 2026-12-11 against the stack built from `develop` (all passed, no deviation). Row 9 is recorded below.
+All nine rows were run on 2026-12-11 against the stack built from `develop` (all passed, no deviation).
 
 #### Evidence
 
 **Row 1 - Launch.** The three services are up and `healthy`.
 
 ![docker compose ps: frontend, backend and mongo healthy](docs/acceptance/row-01-launch.png)
+
+**Row 2 - Three attractions.** The landing page before any submission: the form and the three attraction cards, with no estimate and the fictional-data notice.
+
+![landing page with the form and three empty attraction cards](docs/acceptance/row-02-landing.png)
 
 **Row 3 - Health through the public address.** `GET /api/health` through Nginx on port 8080.
 
@@ -246,3 +250,17 @@ The first Pull Request of the project (`feature/document-git-workflow` → `deve
 - Building a React client that handles loading, success and error states.
 - Shipping with Docker Compose (networks, volumes, healthchecks), Git branches, Pull Requests and CI.
 - Presenting a working product and justifying technical choices.
+
+**Row 9 - CI.** One throwaway branch (`test/ci-check`, a single one-line file) was used to open three test Pull Requests, one per long-lived branch. On each, the `CI / backend` (pytest) and `CI / frontend` (build) jobs triggered and passed. The test PRs were then closed without merging and the branch deleted.
+
+| Base branch | Pull Request | Backend | Frontend |
+| :-- | :-- | :-- | :-- |
+| `develop` | #13 | passed (26 s) | passed (8 s) |
+| `preprod` | #14 | passed (26 s) | passed (8 s) |
+| `main` | #15 | passed (26 s) | passed (8 s) |
+
+![PR #13 into develop: all checks passed](docs/acceptance/row-09-ci-develop.png)
+
+![PR #14 into preprod: all checks passed](docs/acceptance/row-09-ci-preprod.png)
+
+![PR #15 into main: all checks passed](docs/acceptance/row-09-ci-main.png)
