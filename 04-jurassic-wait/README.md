@@ -98,13 +98,75 @@ The notebook is paired with `model_pipeline/notebook_pipeline.py` (jupytext `py:
 
 Select the **Python (.venv jurassic-wait)** kernel and run the notebook top to bottom from a fresh kernel, with MongoDB started.
 
-### Backend, frontend, full stack
+### Initial data and model preparation (fresh install)
+
+The Docker stack does **not** run ETL or training: the backend image embeds the trained pipeline `backend/assets/jurassic_model.joblib`, which is committed, so a fresh clone can start the stack right away (see below).
+
+Redo the preparation only to regenerate the history in MongoDB or the model artifact:
+
+1. Start MongoDB: `docker compose up -d mongo`.
+2. Open `model_pipeline/notebook_pipeline.ipynb` with the **Python (.venv jurassic-wait)** kernel and run it top to bottom from a fresh kernel.
+   - Section 1 audits and cleans the three CSVs and loads `jurassic_park.historical_waits` (re-running it does not create duplicates: unique index + upsert).
+   - Sections 2 and 3 split the history chronologically, compare the baseline and the Random Forest, and export `backend/assets/jurassic_model.joblib`.
+3. If the artifact changed, rebuild the backend image: `docker compose up --build -d`.
+
+`backend/requirements.txt` pins scikit-learn, pandas and numpy to the versions that trained the artifact; keep them aligned with `model_pipeline/requirements.txt`, because a joblib file is only guaranteed to load with the version that wrote it.
+
+### Backend (local)
 
 ```bash
-pytest backend/tests                          # backend tests (once the API exists)
-cd frontend && npm ci && npm run dev          # frontend dev server
-docker compose up --build -d                  # full stack (task 7)
+cd 04-jurassic-wait
+python3.12 -m venv .venv-backend && source .venv-backend/bin/activate
+pip install -r backend/requirements.txt
+python -m pytest                                          # 12 tests, no database needed
+MONGO_URI=mongodb://127.0.0.1:27017 uvicorn backend.main:app --port 8000
 ```
+
+`GET /health` and `POST /predict` are documented at <http://localhost:8000/docs>. `docker compose up -d mongo` is needed for `/predict` to log (otherwise it answers 503).
+
+### Frontend (local)
+
+```bash
+cd 04-jurassic-wait/frontend
+npm ci
+npm run dev        # http://localhost:5173
+npm run build      # production build in dist/
+```
+
+The app calls the API at the relative path `/api` (`VITE_API_URL`, default `/api`; see `frontend/.env.example`). In development, Vite proxies `/api` to `http://localhost:8000` (strip prefix), so start the backend as above. In Docker, Nginx does the same proxying to the `backend` service. Never put a secret in a `VITE_*` variable: it ships to the browser.
+
+### Full stack (Docker Compose)
+
+```bash
+docker compose up --build -d --wait   # frontend (Nginx), backend (FastAPI), mongo
+docker compose ps                     # three services "healthy"
+```
+
+- App: <http://localhost:8080>. API through the frontend: `http://localhost:8080/api/health`, `POST /api/predict`.
+- The backend publishes no port; MongoDB is published on `127.0.0.1:27017` only. Data lives in the `mongo_data` volume.
+- Stop with `docker compose stop` (or `docker compose down`). **Never use `docker compose down -v`**: it deletes the MongoDB volume.
+
+### End-to-end acceptance
+
+Run from `04-jurassic-wait/` with the stack up. Count the logs with:
+
+```bash
+docker compose exec mongo mongosh --quiet jurassic_park --eval 'db.prediction_logs.countDocuments({})'
+```
+
+| # | Scenario | How | Expected | Result |
+| :-- | :-- | :-- | :-- | :-- |
+| 1 | Launch | `docker compose up --build -d --wait`, then `docker compose ps` | frontend, backend, mongo all `healthy` | [ ] |
+| 2 | Three attractions | open <http://localhost:8080> | T-Rex Escape, Raptor River, Jurassic Safari shown, no estimate yet | [ ] |
+| 3 | Health via the public address | `curl -s localhost:8080/api/health` | `{"status":"ok","model_version":"v1"}` (same version as the artifact) | [ ] |
+| 4 | Valid profile | submit the form (browser devtools open on Network) | one `POST /api/predict` (200), three estimates in minutes matching the response, log count +1 | [ ] |
+| 5 | Invalid input | `curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/api/predict -H 'Content-Type: application/json' -d '{"day_of_week":"Saturday","hour":99,"weather":"Sunny","is_school_holiday":1}'` | `422`, log count unchanged | [ ] |
+| 6 | MongoDB outage | `docker compose stop mongo`, submit the form | `503`, clear error message in the UI, no estimate shown | [ ] |
+| 7 | Recovery | `docker compose start mongo`, wait until healthy, submit again | estimates shown, log count +1 | [ ] |
+| 8 | Persistence | `docker compose stop && docker compose start`, count the logs | same count as before (volume kept, no `-v`) | [ ] |
+| 9 | CI | open a test Pull Request to `develop` (then `preprod`, `main`) | `backend` (pytest) and `frontend` (build) jobs run and pass | [ ] |
+
+Record the date and any deviation next to the table once it has been run.
 
 ### Prediction logs
 

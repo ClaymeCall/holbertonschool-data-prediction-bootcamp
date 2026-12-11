@@ -10,7 +10,7 @@ devenv.local.yaml
 .pre-commit-config.yaml
 
 # Python
-.venv/
+.venv*/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
