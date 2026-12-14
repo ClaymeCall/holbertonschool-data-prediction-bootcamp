@@ -40,8 +40,9 @@ export const LEVELS = [
 ];
 export const levelOf = (min) => LEVELS.find((l) => min <= l.max);
 
-// One POST /predict; returns { attraction_id: minutes }. Throws on any non-2xx.
-async function predict({ day, hour, weather, holiday }, signal) {
+// One POST /predict per submission; returns { attraction_id: minutes }. Throws on any non-2xx
+// or network failure, and gives up after 15 s so the UI never waits forever.
+export async function predict({ day, hour, weather, holiday }) {
   const res = await fetch(`${API_URL}/predict`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -51,17 +52,11 @@ async function predict({ day, hour, weather, holiday }, signal) {
       weather,
       is_school_holiday: Number(holiday),
     }),
-    signal,
+    signal: AbortSignal.timeout(15000),
   });
   // fetch only rejects on network failure: HTTP 422/503 must be turned into errors.
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   // Map by attraction_id: the array order is not guaranteed.
   return Object.fromEntries(data.predictions.map((p) => [p.attraction_id, Math.round(p.predicted_wait_time)]));
-}
-
-// Waits for every hour: { attraction_id: [minutes for 9..20] }.
-export async function fetchSeries(conditions, signal) {
-  const rows = await Promise.all(HOURS.map((hour) => predict({ ...conditions, hour }, signal)));
-  return Object.fromEntries(ATTRACTIONS.map((a) => [a.id, rows.map((r) => r[a.id])]));
 }

@@ -27,9 +27,9 @@ function Group({ legend, children }) {
   );
 }
 
-export default function Controls({ form, setField }) {
+export default function Controls({ form, setField, onSubmit, loading }) {
   return (
-    <section aria-label="Conditions de visite" className="flex flex-col gap-6 rounded-3xl bg-surface p-7 text-ink">
+    <form aria-label="Conditions de visite" onSubmit={onSubmit} className="flex flex-col gap-6 rounded-3xl bg-surface p-7 text-ink">
       <Group legend="Jour">
         {DAYS.map(([value, short, long]) => (
           <Chip key={value} selected={form.day === value} onClick={() => setField("day", value)} className="flex-[1_1_56px]">
@@ -81,6 +81,14 @@ export default function Controls({ form, setField }) {
         </button>
         <span className="text-[15px]" aria-hidden="true">{form.holiday ? "Oui" : "Non"}</span>
       </div>
-    </section>
+
+      <button
+        type="submit"
+        disabled={loading}
+        className="min-h-12 cursor-pointer rounded-xl bg-amber px-6 text-base font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {loading ? "Calcul des estimations…" : "Estimer les temps d'attente"}
+      </button>
+    </form>
   );
 }

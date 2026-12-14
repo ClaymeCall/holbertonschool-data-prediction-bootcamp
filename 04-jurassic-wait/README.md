@@ -166,7 +166,7 @@ docker compose exec mongo mongosh --quiet jurassic_park --eval 'db.prediction_lo
 | 8 | Persistence | `docker compose stop && docker compose start`, count the logs | same count as before (volume kept, no `-v`) | [x] |
 | 9 | CI | open a test Pull Request to `develop` (then `preprod`, `main`) | `backend` (pytest) and `frontend` (build) jobs run and pass | [x] |
 
-All nine rows were run on 2026-12-11 against the stack built from `develop` (all passed, no deviation).
+All nine rows were run on 2026-12-11 against the stack built from `develop` (all passed, no deviation). After the frontend redesign, rows 1 to 8 were re-run on 2026-12-14 against the rebuilt stack (all passed) and the screenshots of rows 2, 4 (UI), 6 and 7 were retaken; row 9 (CI) is to be re-verified on the pull request.
 
 #### Evidence
 
@@ -174,7 +174,7 @@ All nine rows were run on 2026-12-11 against the stack built from `develop` (all
 
 ![docker compose ps: frontend, backend and mongo healthy](docs/acceptance/row-01-launch.png)
 
-**Row 2 - Three attractions.** The landing page before any submission: the form and the three attraction cards, with no estimate and the fictional-data notice.
+**Row 2 - Three attractions.** The landing page before any submission: the controls and the three attraction cards, with no estimate (the page makes no `/api` request on load), the initial message and the fictional-data notice.
 
 ![landing page with the form and three empty attraction cards](docs/acceptance/row-02-landing.png)
 
@@ -186,6 +186,10 @@ All nine rows were run on 2026-12-11 against the stack built from `develop` (all
 
 ![prediction_logs count goes from 27 to 28 after a valid prediction](docs/acceptance/row-04-count-after-valid.png)
 
+The same submission seen in the UI (Saturday, 14 h, Sunny, no school holiday): one `POST /api/predict` returned 200, and the three cards show 86, 78 and 59 minutes, the rounded values of the logged estimates (86.2, 78.0, 59.5).
+
+![UI after one valid submission: three estimates of 86, 78 and 59 minutes](docs/acceptance/row-04-ui-result.png)
+
 **Row 5 - Invalid input.** `hour: 99` is rejected with 422 and nothing is logged (the count stays at 28 until the recovery prediction of row 7).
 
 ![curl with hour 99 returns 422](docs/acceptance/row-05-invalid-422.png)
@@ -194,17 +198,33 @@ All nine rows were run on 2026-12-11 against the stack built from `develop` (all
 
 ![docker compose stop mongo](docs/acceptance/row-06-stop-mongo.png)
 
-![UI error state and the 503 request in the Network panel](docs/acceptance/row-06-outage-503.png)
+![UI error state: error banner, no estimate on the three cards](docs/acceptance/row-06-outage-503.png)
+
+The request returned 503 (read from the browser network log); the cards keep their "–" placeholders.
 
 **Row 7 - Recovery.** After `docker compose start mongo`, a new submission succeeds (200, three estimates) and the count goes to 29.
 
 ![docker compose start mongo, then the log count is 29](docs/acceptance/row-07-start-mongo-count.png)
 
-![UI with three estimates and the new 200 request after recovery](docs/acceptance/row-07-recovery.png)
+![UI after recovery: error cleared and three estimates shown](docs/acceptance/row-07-recovery.png)
+
+The retry (same button, same conditions) returned 200.
 
 **Row 8 - Persistence.** After `docker compose stop` and `docker compose up -d --wait` (no `-v`), the three services are healthy again and the count is still 29.
 
 ![stop, up --wait, count still 29](docs/acceptance/row-08-persistence.png)
+
+### Frontend with the local API
+
+```bash
+docker compose up -d mongo
+uvicorn backend.main:app --port 8000          # from 04-jurassic-wait/, API on :8000
+cd frontend && npm ci && npm run dev          # http://localhost:5173
+```
+
+Vite proxies `/api` to `localhost:8000`, so the browser only talks to its own origin (`VITE_API_URL=/api`, see `frontend/.env.example`). Pick the day, hour, weather and school holidays, then press **Estimer les temps d'attente**: each submission sends exactly one `POST /api/predict` (one log document) and shows the three estimates. The button is disabled while the request runs (a request gives up after 15 s), and after an error the same button retries.
+
+To call the API directly from another origin, list it in `CORS_ORIGINS` (comma-separated, no `*`; defaults: Vite on 5173 and Nginx on 8080).
 
 ### Prediction logs
 

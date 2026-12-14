@@ -118,3 +118,22 @@ def test_mongo_outage_returns_503_without_leaking(client, monkeypatch):
     assert r.status_code == 503
     assert "predictions" not in r.json()
     assert "secret-host" not in r.text
+
+
+def preflight(client, origin):
+    return client.options(
+        "/predict",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+
+def test_cors_allows_listed_origin_only(client):
+    ok = preflight(client, "http://localhost:5173")
+    assert ok.status_code == 200
+    assert ok.headers["access-control-allow-origin"] == "http://localhost:5173"
+    refused = preflight(client, "https://evil.example")
+    assert "access-control-allow-origin" not in refused.headers

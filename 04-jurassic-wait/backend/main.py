@@ -13,6 +13,7 @@ from typing import Literal
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import MongoClient
@@ -45,6 +46,23 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Jurassic Wait API", lifespan=lifespan)
+
+# CORS: only the listed browser origins (Vite dev server, Nginx front), never "*". Through the
+# Vite/Nginx /api proxy requests are same-origin; this covers a frontend calling the API directly.
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080",
+    ).split(",")
+    if o.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
 @app.get("/health")
