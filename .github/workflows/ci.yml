@@ -1,0 +1,44 @@
+# CI for 04-jurassic-wait. No secrets, no cloud.
+# Backend tests use an in-memory stand-in for prediction_logs (see backend/tests/test_api.py),
+# so no MongoDB service is needed and the real collection is never touched.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, preprod, main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 04-jurassic-wait
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 04-jurassic-wait/backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run tests
+        # Run from the project dir so `from backend.main import app` resolves (see pytest.ini).
+        run: python -m pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 04-jurassic-wait/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 04-jurassic-wait/frontend/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
